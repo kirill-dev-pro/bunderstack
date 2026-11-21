@@ -11,15 +11,15 @@
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",
-    "@solidjs/web": "2.0.0-rc.0",
+    "@solidjs/web": "^2.0.3",
     "better-auth": "^1.0.0",
     "bunderstack": "workspace:*",
     "drizzle-orm": "^0.45.0",
-    "solid-js": "2.0.0-rc.0",
+    "solid-js": "^2.0.3",
     "valibot": "1.4.2"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "3.0.0-next.28",
+    "@solidjs/vite-plugin": "^3.0.1",
     "drizzle-kit": "^0.31.0",
     "nitro": "^3.0.260610-beta",
     "typescript": "^5.0.0",

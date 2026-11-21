@@ -832,6 +832,27 @@ bun run worker
 `app.startWorker()` is useful for an explicitly embedded worker;
 `app.runWorker()` owns a dedicated worker process until shutdown.
 
+### How often the worker reads the database
+
+The worker sleeps until its next due work: a delayed job, a retry waiting out
+its backoff, or a cron slot. Each look at the queue is one grouped query that
+also says when the next delayed job or retry comes due, and cron slots are
+computed in memory, so an idle worker costs one read per look. An
+`app.jobs.enqueue()` in the worker's own process, a job handler's included,
+wakes it at once.
+
+Between those, `pollIntervalMs` bounds how late the worker sees rows another
+process wrote:
+
+| Worker                                                  | Default `pollIntervalMs` |
+| ------------------------------------------------------- | ------------------------ |
+| embedded: `BUNDERSTACK_ROLE=all`, `app.startWorker()`   | 30 000                   |
+| dedicated: `app.runWorker()`, `BUNDERSTACK_ROLE=worker` | 1 000                    |
+
+A dedicated worker hears no enqueues from the web process, so it keeps looking
+every second. Set `background: { pollIntervalMs }` for the auto-started worker,
+or pass `pollIntervalMs` to `startWorker()` or `runWorker()`.
+
 ### Concurrency
 
 Queue jobs run in a continuous per-type pool. With one worker, omitted
@@ -1096,7 +1117,7 @@ const backend = bunderstack({
   jobs: (j) => j.define({}),
   api,
   middleware: [instrumentation],
-  background: { autoStart: true },
+  background: { autoStart: true, pollIntervalMs: 30_000 },
   rateLimit: { windowMs: 60_000, max: 100 },
   idempotency: { ttlMs: 86_400_000 },
   realtime: { bufferSize: 1_000, resumeSeconds: 300, redis },
@@ -1115,6 +1136,11 @@ to every procedure in the graph, generated ones included; see
 `/api/openapi.json`. `auth` takes better-auth options directly, or
 a builder `({ db, env }) => BetterAuthConfig` when database hooks need the app's
 own connection — see [Auth](/docs/auth#database-hooks).
+
+`background.pollIntervalMs` is the longest the auto-started worker waits
+between looks at the queue. It wakes earlier for due work and for enqueues in
+its own process; see
+[Background jobs](/docs/background-jobs#how-often-the-worker-reads-the-database).
 
 `database.seed` names the data an empty database starts with, as a lazy
 import: `database: { adapter: libsql(), seed: () => import('./seed') }`. It
@@ -2004,15 +2030,15 @@ Running `bunx bunderstack blueprint` detects `@tanstack/react-start` and outputs
 
 ---
 
-## Solid 2 (Standalone Vite + Bun SSR)
+## Solid 2 (start mode + Nitro)
 
-Standalone [Solid 2](https://solidjs.com) (without SolidStart) uses a unified Bun server to handle static assets, perform server-side rendering, and delegate API requests directly to Bunderstack.
+[Solid 2](https://solidjs.com) ships its framework layer as "start mode" on `@solidjs/vite-plugin`: generated entries, streaming SSR, and a request middleware chain. Bunderstack mounts as one middleware, so pages and `/api` share one handler in dev, preview, and production. See `examples/todo-solid-2` for the full app.
 
 ### 1. Installation
 
 ```bash
-bun add bunderstack solid-js@2.0.0-rc.1 @solidjs/web@2.0.0-rc.1 @solidjs/router@2.0.0-next.17 drizzle-orm valibot @libsql/client @orpc/client
-bun add -d vite vite-plugin-solid@3.0.0-next.27
+bun add bunderstack solid-js @solidjs/web drizzle-orm valibot @libsql/client @orpc/client
+bun add -d vite @solidjs/vite-plugin nitro
 ```
 
 ### 2. Configuration (`src/bunderstack.ts`)
@@ -2021,7 +2047,6 @@ bun add -d vite vite-plugin-solid@3.0.0-next.27
 // src/bunderstack.ts
 import { bunderstack } from 'bunderstack'
 import { libsql } from 'bunderstack/libsql'
-import { provision } from 'bunderstack/provision'
 import * as schema from './schema'
 
 export const backend = bunderstack({
@@ -2033,59 +2058,42 @@ export const backend = bunderstack({
 
 export const app = await backend.start()
 export type App = typeof app
-await provision(app)
 ```
 
-### 3. Unified HTTP Server (`src/server.ts`)
+Provision the database in a separate startup script (`bun src/provision.ts && vite`), not in this module: Vite's dev server imports it to answer `/api`.
 
-In production, `src/server.ts` routes all `/api/*` requests to `app.handler`, serves compiled client assets, and renders Solid 2 components via `renderToString`:
+### 3. Mount (`src/middleware.ts` and `vite.config.ts`)
 
-```tsx
-// src/server.ts
-import { renderToString } from '@solidjs/web/server'
+A start-mode middleware receives the request event and `next`. The request is `event.request`, which is what `app.handler` takes:
+
+```ts
+// src/middleware.ts
+import type { StartMiddleware } from '@solidjs/vite-plugin'
 import { app } from './bunderstack'
-import App from './App'
 
-const port = Number(process.env.PORT) || 3000
+const bunderstack: StartMiddleware = (event, next) =>
+  new URL(event.request.url).pathname.startsWith('/api')
+    ? app.handler(event.request)
+    : next()
 
-Bun.serve({
-  port,
-  async fetch(req) {
-    const url = new URL(req.url)
-
-    // 1. Route API, auth, storage, jobs, and health check
-    if (url.pathname.startsWith('/api/')) {
-      return app.handler(req)
-    }
-
-    // 2. Serve static client assets from dist/client
-    const filePath = `dist/client${url.pathname}`
-    const file = Bun.file(filePath)
-    if (await file.exists()) {
-      return new Response(file)
-    }
-
-    // 3. Render Solid 2 SSR HTML
-    const html = renderToString(() => <App url={url.pathname} />)
-    return new Response(
-      `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script type="module" src="/entry-client.js"></script>
-  </head>
-  <body>
-    <div id="app">${html}</div>
-  </body>
-</html>`,
-      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-    )
-  },
-})
-
-console.log(`Solid 2 + Bunderstack running on port ${port}`)
+export default bunderstack
 ```
+
+```ts
+// vite.config.ts
+import solid from '@solidjs/vite-plugin'
+import { nitro } from 'nitro/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [
+    solid({ start: { middleware: './src/middleware.ts' }, ssr: true }),
+    nitro({ serverEntry: false, preset: 'bun' }),
+  ],
+})
+```
+
+`ssr: true` keeps the server bundle after a build, and Nitro turns Solid's handler into `.output/server/index.mjs`. Start mode generates the entries around `src/App.tsx` and an optional `src/Document.tsx`. A custom `Document` must render `<HydrationScript />` in `<head>`.
 
 ### 4. Client Setup (`src/api.ts`)
 
@@ -2096,8 +2104,10 @@ import { QueryClient } from '@tanstack/solid-query'
 import type { App } from './bunderstack'
 
 export const queryClient = new QueryClient()
-export const api = createClient<App>({ queryClient, baseUrl: '/api' })
+export const api = createClient<App>({ queryClient })
 ```
+
+`@tanstack/solid-query` supports Solid 2 from its 6.x line; install it with an explicit version (`@tanstack/solid-query@6.0.0-rc.6`) until 6.0 is tagged `latest`. Without TanStack Query, `bunderstack/client` with `createLiveStore` from `bunderstack/client-solid` mirrors a live view into a Solid store (see `examples/todo-solid-native`).
 
 ### 5. Package Scripts & Deployment
 
@@ -2107,8 +2117,8 @@ export const api = createClient<App>({ queryClient, baseUrl: '/api' })
     "entry": "src/bunderstack.ts"
   },
   "scripts": {
-    "build": "vite build --outDir dist/client && vite build --ssr src/entry-server.tsx --outDir dist/server",
-    "start": "bun src/server.ts"
+    "build": "vite build",
+    "start": "bun src/provision.ts && bun .output/server/index.mjs"
   }
 }
 ```
@@ -2341,12 +2351,12 @@ export const ALL: APIRoute = ({ request }) => app.handler(request)
 
 When generating a deployment contract via `bunx bunderstack blueprint`, Bunderstack identifies the application type and specifies it in `bunderstack.blueprint.yaml`:
 
-| Framework Type     | Blueprint `framework` | Detection Rule                               | Typical `build` Script               | Typical `start` Script         |
-| ------------------ | --------------------- | -------------------------------------------- | ------------------------------------ | ------------------------------ |
-| **TanStack Start** | `tanstack-start`      | `@tanstack/react-start` in dependencies      | `vite build`                         | `bun .output/server/index.mjs` |
-| **Solid 2**        | `solid`               | `solid-js` or `@solidjs/web` in dependencies | `vite build && vite build --ssr ...` | `bun src/server.ts`            |
-| **Bun SSR**        | `bun-ssr`             | Standard Bun scripts present                 | `bun build ...`                      | `bun src/server.ts`            |
-| **Custom / SPA**   | `custom`              | Custom specified framework                   | Custom build command                 | Custom startup command         |
+| Framework Type     | Blueprint `framework` | Detection Rule                               | Typical `build` Script | Typical `start` Script         |
+| ------------------ | --------------------- | -------------------------------------------- | ---------------------- | ------------------------------ |
+| **TanStack Start** | `tanstack-start`      | `@tanstack/react-start` in dependencies      | `vite build`           | `bun .output/server/index.mjs` |
+| **Solid 2**        | `solid`               | `solid-js` or `@solidjs/web` in dependencies | `vite build`           | `bun .output/server/index.mjs` |
+| **Bun SSR**        | `bun-ssr`             | Standard Bun scripts present                 | `bun build ...`        | `bun src/server.ts`            |
+| **Custom / SPA**   | `custom`              | Custom specified framework                   | Custom build command   | Custom startup command         |
 
 GETTING STARTED
 

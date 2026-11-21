@@ -8,9 +8,10 @@ export default defineConfig({
     // plugin generates them around src/App.tsx and src/Document.tsx.
     //
     // `middleware` is the whole Bunderstack integration. Its contract is
-    // `(Request, next) => Response`, which is already `app.handler`'s shape,
-    // so src/middleware.ts is six lines — and it is the same handler in dev,
-    // in preview, and in production. No second server to keep in sync.
+    // `(event, next) => Response` with the request at `event.request`, and
+    // `app.handler` takes a `Request`, so src/middleware.ts is a path check
+    // and a delegation — the same handler in dev, in preview, and in
+    // production. No second server to keep in sync.
     //
     // `ssr: true` is what keeps that handler alive after a build: in client
     // mode the build emits `dist/server` and then deletes it, leaving static

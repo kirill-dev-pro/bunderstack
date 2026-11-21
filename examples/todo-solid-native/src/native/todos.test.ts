@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { createEffect, createRoot, createSignal, flush } from 'solid-js'
+import {
+  createEffect,
+  createRoot,
+  createSignal,
+  flush,
+  mapArray,
+} from 'solid-js'
 
 import { createTodoStore, type Todo, type TodoApi } from './todos'
 
@@ -116,15 +122,38 @@ async function settleUntil(condition: () => boolean) {
 
 test('confirmed frames reconcile Todo identity by server ID', async () => {
   const stream = new FrameQueue()
-  const { store, dispose } = mount(baseApi(stream))
+  let store!: ReturnType<typeof createTodoStore>
+  let mounted = 0
+  // Solid 2 keeps a row's proxy across a reconcile only while something
+  // observes that row; an untracked read gets a fresh proxy every time. So
+  // observe the list the way TodoList's <For> does: map rows by reference
+  // and read their fields from a per-row computation.
+  const dispose = createRoot((dispose) => {
+    store = createTodoStore(baseApi(stream))
+    const rows = mapArray(
+      () => store.items,
+      (row) => {
+        mounted++
+        createEffect(
+          () => [row.title, row.done, row.pending],
+          () => {},
+        )
+        return row
+      },
+    )
+    createEffect(rows, () => {})
+    return dispose
+  })
   stream.push({ type: 'snapshot', items: [todo('1', false)] })
-  await settleUntil(() => store.ready)
+  await settleUntil(() => store.ready && store.items.length === 1)
   const original = store.items[0]
+  const mountedBefore = mounted
 
   stream.push({ type: 'upsert', record: todo('1', true) })
   await settleUntil(() => store.items[0]?.done === true)
 
   expect(store.items[0]).toBe(original)
+  expect(mounted).toBe(mountedBefore)
   dispose()
 })
 

@@ -103,7 +103,7 @@ await writeFile(
         'drizzle-orm': '^0.45.0',
         'drizzle-valibot': '0.4.2',
         react: '^19.0.0',
-        'solid-js': '2.0.0-rc.0',
+        'solid-js': '^2.0.3',
         valibot: '1.4.2',
         vue: '^3.5.0',
       },

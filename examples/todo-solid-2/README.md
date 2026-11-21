@@ -1,6 +1,6 @@
 # Todo — Solid 2 + Bunderstack
 
-A todo list on Solid 2.0 RC with **no second server**: Bunderstack is mounted
+A todo list on Solid 2 with **no second server**: Bunderstack is mounted
 into Solid's own request handler, the client is TanStack Solid Query driven by
 Bunderstack's generated query options, and realtime arrives as an **async
 iterable read straight from the reactive graph**.
@@ -16,25 +16,35 @@ and then starts Vite, so one command is the whole loop.
 ## One handler
 
 Solid 2 replaced SolidStart with "start mode", a flag on `@solidjs/vite-plugin`
-whose server contract is fetch-style middleware:
+whose server contract is a middleware over the request event:
 
 ```ts
-type Middleware = (request: Request, next: () => Promise<Response>) => Response
+type StartMiddleware = (
+  event: StartRequestEvent, // the request is `event.request`
+  next: () => Promise<Response>,
+) => Response | Promise<Response>
 ```
 
-That is already `app.handler`'s shape, so mounting Bunderstack is a path check:
+`app.handler` takes a `Request` and returns a `Response`, so mounting
+Bunderstack is a path check:
 
 ```ts
 // src/middleware.ts
+import type { StartMiddleware } from '@solidjs/vite-plugin'
+
 import { app } from './bunderstack'
 
-export default [
-  async (request: Request, next: () => Promise<Response>) => {
-    if (!new URL(request.url).pathname.startsWith('/api')) return next()
-    return app.handler(request)
-  },
-]
+const bunderstack: StartMiddleware = (event, next) =>
+  new URL(event.request.url).pathname.startsWith('/api')
+    ? app.handler(event.request)
+    : next()
+
+export default bunderstack
 ```
+
+Before `@solidjs/vite-plugin` 3.0 the middleware received the `Request`
+itself; on 3.0 that shape reads `request.url` as `undefined` and every request
+fails with `Invalid URL`.
 
 ```ts
 // vite.config.ts
@@ -70,7 +80,8 @@ export const api = createClient<App>({ queryClient })
 ```
 
 `@tanstack/solid-query@6` is the first release that supports Solid 2 — its peer
-range is `solid-js >=2.0.0-rc.0`. Components then use the ordinary hooks, with
+range is `solid-js ^2.0.0`. It is still a release candidate (`latest` on npm is
+5.x, which requires Solid 1), so the version is pinned. Components then use the ordinary hooks, with
 no URLs and no hand-written query keys:
 
 ```tsx
@@ -286,9 +297,9 @@ even though this example configures no auth.
 
 - Solid's dev server returns **404 for `/` unless the request sends
   `Accept: text/html`**. `curl http://localhost:3006/` looks broken; it is not.
-- Solid 2 is a release candidate. `solid-js` and `@solidjs/web` are pinned to
-  `2.0.0-rc.0` and `@solidjs/vite-plugin` to `3.0.0-next.28`, because the RC
-  packages are only compatible in matched sets.
+- `solid-js` and `@solidjs/web` are on `^2.0.3` and `@solidjs/vite-plugin` on
+  `^3.0.1`, the stable 2.0 line. `@tanstack/solid-query` stays pinned to
+  `6.0.0-rc.6` until 6.0 is released.
 - `examples/kanban-solid-1.9` shows the same `syncRealtime` on Solid 1.9 with
   the default `invalidate` strategy.
 

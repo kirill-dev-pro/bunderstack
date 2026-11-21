@@ -120,13 +120,14 @@ Demo accounts (password `password123`): `alice@example.com`, `bob@example.com`, 
 
 ### Todo (Solid 2)
 
-The same todo domain on **Solid 2.0 RC with no second server**. Solid 2's start
-mode takes `app.handler` as fetch-style middleware, so six lines mount
-Bunderstack into Solid's own request handler — one handler for pages and `/api`
-in dev, preview, and production, with Nitro turning that same handler into the
-production server. The client is `@tanstack/solid-query@6` (the first release
-supporting Solid 2) driven by `bunderstack/query`'s generated query options.
-Public CRUD on one table, no auth.
+The same todo domain on **Solid 2 with no second server**. Solid 2's start
+mode runs a middleware chain over the request event, so a path check that hands
+`event.request` to `app.handler` mounts Bunderstack into Solid's own request
+handler — one handler for pages and `/api` in dev, preview, and production,
+with Nitro turning that same handler into the production server. The client is
+`@tanstack/solid-query@6` (the first line supporting Solid 2, still a release
+candidate) driven by `bunderstack/query`'s generated query options. Public CRUD
+on one table, no auth.
 
 ```bash
 bun run dev:todo-solid-2
