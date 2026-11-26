@@ -378,3 +378,35 @@ test('duplicate operation handles are rejected', () => {
     }),
   ).toThrow(/duplicate api operation/)
 })
+
+test('storage asks its host for a bucket per declared bucket only when the app opts in', () => {
+  const manifestWith = (provisioning?: 'shared' | 'per-bucket') =>
+    buildManifest({
+      schema,
+      dialect: 'sqlite',
+      migrationsDirectory: './migrations',
+      storage: resolveBuckets(
+        { provisioning, buckets: { avatars: { visibility: 'public' } } },
+        {},
+      ),
+      envConfig: undefined,
+      messaging: undefined,
+      realtime: false,
+      jobs: undefined,
+      api: [],
+    })
+
+  // Unchanged for apps that do not opt in, so their committed blueprints stay valid.
+  expect(manifestWith().storage).toEqual({
+    defaultBucket: 'avatars',
+    buckets: [{ name: 'avatars', visibility: 'public' }],
+  })
+  expect(manifestWith('shared').storage).not.toHaveProperty('provisioning')
+  const perBucket = manifestWith('per-bucket')
+  expect(perBucket.storage).toEqual({
+    defaultBucket: 'avatars',
+    buckets: [{ name: 'avatars', visibility: 'public' }],
+    provisioning: 'per-bucket',
+  })
+  expect(parseManifest(perBucket)).toEqual(perBucket)
+})

@@ -180,12 +180,22 @@ export interface StorageFacade {
   sweep(olderThanMs?: number): Promise<number>
   /**
    * Get a public or presigned download URL for a file key.
-   * Returns a presigned S3 URL when S3 is configured, or local proxy route `/api/files/...` in development.
+   * A public bucket with a public base URL (a per-bucket platform's public
+   * bucket, or a bucket's own `s3.publicUrl`) gives its public URL. Otherwise a
+   * presigned S3 URL when S3 is configured, or the local proxy route
+   * `/api/files/...` in development.
    */
   getUrl(
     key: string,
     opts?: { bucket?: string; expiresIn?: number },
   ): Promise<string>
+  /**
+   * The permanent public URL of a file in a public bucket, for pages, emails and
+   * link previews. Undefined when the bucket is private or has no public base
+   * URL (then use `getUrl` or `/api/files/<key>`). The bucket is the key's first
+   * path segment unless `opts.bucket` names it.
+   */
+  publicUrl(key: string, opts?: { bucket?: string }): string | undefined
   /**
    * Upload bytes as a ready file and register it in file_meta so it is
    * accessible via `GET /api/files/<key>`. Use this for server-generated
@@ -586,10 +596,20 @@ export async function materializeBunderstack<
       sweep(olderThanMs = DEFAULT_PENDING_TTL_MS) {
         return sweepOrphans(registry, db, olderThanMs)
       },
+      publicUrl(key, opts = {}) {
+        const entry = registry.get(opts.bucket ?? key.split('/')[0] ?? '')
+        if (entry?.bucket.visibility !== 'public') return undefined
+        return entry.adapter.publicUrlFor?.(key)
+      },
       async getUrl(key, opts = {}) {
         const bucketName =
           opts.bucket ?? key.split('/')[0] ?? config.storage.defaultBucket
-        const adapter = registry.get(bucketName)?.adapter
+        const entry = registry.get(bucketName)
+        const adapter = entry?.adapter
+        if (entry?.bucket.visibility === 'public') {
+          const url = adapter?.publicUrlFor?.(key)
+          if (url) return url
+        }
         if (adapter?.presignGet) {
           return adapter.presignGet(key, {
             expiresIn: opts.expiresIn ?? 3600,

@@ -262,3 +262,29 @@ test('the blueprint carries application operations and survives their absence', 
   const { api: _api, ...legacy } = withApi
   expect(parseBlueprint(legacy).api).toBeUndefined()
 })
+
+test('a per-bucket request reaches the host through the blueprint', () => {
+  const blueprint = blueprintFromManifest({
+    manifest: {
+      ...manifest,
+      storage: { ...manifest.storage, provisioning: 'per-bucket' },
+    },
+    generatorVersion: '0.35.0',
+    entry: 'src/bunderstack.ts',
+    migrationMode: 'migrations',
+  })
+  expect(blueprint.resources.storage.provisioning).toBe('per-bucket')
+  const yaml = serializeBlueprint(blueprint)
+  expect(yaml).toContain('provisioning: per-bucket')
+  expect(parseBlueprintYaml(yaml).resources.storage.provisioning).toBe(
+    'per-bucket',
+  )
+  // Blueprints without it stay as they were.
+  const shared = blueprintFromManifest({
+    manifest,
+    generatorVersion: '0.35.0',
+    entry: 'src/bunderstack.ts',
+    migrationMode: 'migrations',
+  })
+  expect(serializeBlueprint(shared)).not.toContain('provisioning')
+})

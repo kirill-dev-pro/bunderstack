@@ -122,6 +122,9 @@ const blueprintSchema = open({
           visibility: v.picklist(['public', 'private']),
         }),
       ),
+      // A host that provisions a physical bucket per declared bucket reads
+      // this; one that does not keeps the shared bucket.
+      provisioning: v.optional(v.literal('per-bucket')),
     }),
     realtime: v.optional(open({ required: v.literal(true) })),
     messaging: open({

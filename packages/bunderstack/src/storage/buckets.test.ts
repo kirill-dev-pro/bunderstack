@@ -1,6 +1,6 @@
 import { test, expect, describe } from 'bun:test'
 
-import { parseSize, resolveBuckets } from './buckets'
+import { parseSize, platformBucketBackends, resolveBuckets } from './buckets'
 
 // ---------------------------------------------------------------------------
 // parseSize
@@ -434,5 +434,152 @@ describe('resolveBuckets — BUNDERSTACK_S3_* platform override', () => {
     const resolved = resolveBuckets(undefined, PLATFORM_ENV)
     const backend = resolved.buckets.get('default')?.backend
     expect(backend?.type).toBe('s3')
+  })
+})
+
+describe('resolveBuckets — BUNDERSTACK_STORAGE_CONFIG (a bucket per declared bucket)', () => {
+  const bucketEntry = (bucket: string, extra: Record<string, string> = {}) => ({
+    bucket,
+    endpoint: 'https://t3.storage.dev',
+    region: 'auto',
+    accessKeyId: `tid_${bucket}`,
+    secretAccessKey: `tsec_${bucket}`,
+    ...extra,
+  })
+  const config = (buckets: Record<string, unknown>) => ({
+    BUNDERSTACK_STORAGE_CONFIG: JSON.stringify({ buckets }),
+  })
+
+  test('gives each declared bucket its own bucket, key and public URL', () => {
+    const env = config({
+      avatars: bucketEntry('bh-app-prod-avatars', {
+        visibility: 'public',
+        publicUrl: 'https://bh-app-prod-avatars.t3.tigrisfiles.io',
+      }),
+      docs: bucketEntry('bh-app-prod-docs', { visibility: 'private' }),
+    })
+    const resolved = resolveBuckets(
+      {
+        local: './uploads',
+        provisioning: 'per-bucket',
+        defaultBucket: 'docs',
+        buckets: { avatars: { visibility: 'public' }, docs: {} },
+      },
+      env,
+    )
+    expect(resolved.provisioning).toBe('per-bucket')
+    expect(resolved.buckets.get('avatars')?.backend).toEqual({
+      type: 's3',
+      bucket: 'bh-app-prod-avatars',
+      region: 'auto',
+      endpoint: 'https://t3.storage.dev',
+      accessKeyId: 'tid_bh-app-prod-avatars',
+      secretAccessKey: 'tsec_bh-app-prod-avatars',
+      publicUrl: 'https://bh-app-prod-avatars.t3.tigrisfiles.io',
+    })
+    const docs = resolved.buckets.get('docs')?.backend
+    expect(docs?.type === 's3' && docs.bucket).toBe('bh-app-prod-docs')
+    expect(docs?.type === 's3' && docs.publicUrl).toBeUndefined()
+    // Settings from code survive: the platform only picks the backend.
+    expect(resolved.buckets.get('avatars')?.visibility).toBe('public')
+  })
+
+  test('wins over the shared platform bucket and code-level backends', () => {
+    const resolved = resolveBuckets(
+      { s3: true, buckets: { docs: { s3: { bucket: 'my-own-bucket' } } } },
+      {
+        BUNDERSTACK_S3_ENDPOINT: 'https://t3.storage.dev',
+        BUNDERSTACK_S3_BUCKET: 'bh-app-prod',
+        ...config({ docs: bucketEntry('bh-app-prod-docs') }),
+      },
+    )
+    const backend = resolved.buckets.get('docs')?.backend
+    expect(backend?.type === 's3' && backend.bucket).toBe('bh-app-prod-docs')
+  })
+
+  test('a declared bucket the platform did not pass fails at start', () => {
+    expect(() =>
+      resolveBuckets(
+        { buckets: { avatars: {}, docs: {} }, defaultBucket: 'docs' },
+        config({ docs: bucketEntry('bh-app-prod-docs') }),
+      ),
+    ).toThrow('BUNDERSTACK_STORAGE_CONFIG has no bucket "avatars"')
+  })
+
+  test('the synthesized default bucket reads its own entry', () => {
+    const resolved = resolveBuckets(
+      undefined,
+      config({ default: bucketEntry('bh-app-prod-default') }),
+    )
+    const backend = resolved.buckets.get('default')?.backend
+    expect(backend?.type === 's3' && backend.bucket).toBe('bh-app-prod-default')
+  })
+
+  test('an absent or empty config means no per-bucket platform', () => {
+    expect(platformBucketBackends({})).toBeUndefined()
+    expect(
+      platformBucketBackends({ BUNDERSTACK_STORAGE_CONFIG: ' ' }),
+    ).toBeUndefined()
+  })
+
+  test('a malformed config names what is wrong', () => {
+    expect(() =>
+      platformBucketBackends({ BUNDERSTACK_STORAGE_CONFIG: '{' }),
+    ).toThrow('must be valid JSON')
+    expect(() =>
+      platformBucketBackends({ BUNDERSTACK_STORAGE_CONFIG: '{"buckets":[]}' }),
+    ).toThrow('must be an object with a "buckets" object')
+    expect(() =>
+      platformBucketBackends(
+        config({
+          docs: { ...bucketEntry('bh-app-prod-docs'), secretAccessKey: '' },
+        }),
+      ),
+    ).toThrow('bucket "docs" has no secretAccessKey')
+  })
+})
+
+describe('resolveBuckets — provisioning', () => {
+  test('defaults to one shared bucket', () => {
+    expect(resolveBuckets({ buckets: { docs: {} } }, {}).provisioning).toBe(
+      'shared',
+    )
+    expect(resolveBuckets(undefined, {}).provisioning).toBe('shared')
+  })
+
+  test('per-bucket requires names that fit a physical bucket name', () => {
+    for (const name of [
+      'user_files',
+      'Avatars',
+      'ab',
+      '-docs',
+      'docs-',
+      'a'.repeat(41),
+    ]) {
+      expect(() =>
+        resolveBuckets(
+          {
+            provisioning: 'per-bucket',
+            defaultBucket: name,
+            buckets: { [name]: {} },
+          },
+          {},
+        ),
+      ).toThrow(`storage bucket "${name}" cannot be provisioned per bucket`)
+    }
+    expect(
+      resolveBuckets(
+        { provisioning: 'per-bucket', buckets: { 'agent-listings': {} } },
+        {},
+      ).buckets.has('agent-listings'),
+    ).toBe(true)
+  })
+
+  test('shared provisioning keeps accepting any name', () => {
+    expect(
+      resolveBuckets({ buckets: { user_files: {} } }, {}).buckets.has(
+        'user_files',
+      ),
+    ).toBe(true)
   })
 })

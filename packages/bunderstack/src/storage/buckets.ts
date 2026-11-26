@@ -37,7 +37,18 @@ export type StorageConfigInput = {
   local?: true | string
   defaultBucket?: string
   buckets?: Record<string, BucketConfigInput>
+  /**
+   * How a hosting platform should provision the buckets. `'shared'` (default):
+   * one physical bucket holds every logical bucket as a key prefix.
+   * `'per-bucket'`: each declared bucket gets its own physical bucket, made
+   * publicly readable when its visibility is `public`, with its own key, passed
+   * in `BUNDERSTACK_STORAGE_CONFIG`. Written to the blueprint, where the host
+   * reads it. Bucket names must then be DNS-safe (see `PER_BUCKET_NAME`).
+   */
+  provisioning?: StorageProvisioning
 }
+
+export type StorageProvisioning = 'shared' | 'per-bucket'
 
 // ---------------------------------------------------------------------------
 // Resolved types (internal)
@@ -70,6 +81,7 @@ export type ResolvedBucket = {
 export type ResolvedStorageBuckets = {
   defaultBucket: string
   buckets: Map<string, ResolvedBucket>
+  provisioning: StorageProvisioning
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +149,90 @@ function platformS3Backend(
     publicUrl: env['BUNDERSTACK_S3_PUBLIC_URL'],
   }
 }
+
+/** One bucket of `BUNDERSTACK_STORAGE_CONFIG`, as a hosting platform writes it. */
+export type PlatformBucketConfig = {
+  bucket: string
+  endpoint: string
+  region?: string
+  accessKeyId: string
+  secretAccessKey: string
+  visibility?: 'public' | 'private'
+  /** Public base URL of the bucket; set by the platform for public buckets. */
+  publicUrl?: string
+}
+
+const PLATFORM_STORAGE_CONFIG = 'BUNDERSTACK_STORAGE_CONFIG'
+
+/**
+ * A platform that provisions a physical bucket per declared bucket passes them
+ * all in `BUNDERSTACK_STORAGE_CONFIG`: `{ "buckets": { "<name>": { bucket,
+ * endpoint, region, accessKeyId, secretAccessKey, visibility, publicUrl } } }`.
+ * Each declared bucket then reads and writes its own bucket with its own key.
+ * Absent or empty means no such platform.
+ */
+export function platformBucketBackends(
+  env: Record<string, string | undefined>,
+): Map<string, ResolvedBackend> | undefined {
+  const raw = env[PLATFORM_STORAGE_CONFIG]?.trim()
+  if (!raw) return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error(
+      `[bunderstack] ${PLATFORM_STORAGE_CONFIG} must be valid JSON`,
+    )
+  }
+  const buckets = isRecord(parsed) ? parsed['buckets'] : undefined
+  if (!isRecord(buckets)) {
+    throw new Error(
+      `[bunderstack] ${PLATFORM_STORAGE_CONFIG} must be an object with a "buckets" object`,
+    )
+  }
+  const backends = new Map<string, ResolvedBackend>()
+  for (const [name, entry] of Object.entries(buckets)) {
+    if (!isRecord(entry)) {
+      throw new Error(
+        `[bunderstack] ${PLATFORM_STORAGE_CONFIG} bucket "${name}" must be an object`,
+      )
+    }
+    const field = (key: keyof PlatformBucketConfig) => {
+      const value = entry[key]
+      return typeof value === 'string' && value !== '' ? value : undefined
+    }
+    const required = (key: keyof PlatformBucketConfig) => {
+      const value = field(key)
+      if (!value) {
+        throw new Error(
+          `[bunderstack] ${PLATFORM_STORAGE_CONFIG} bucket "${name}" has no ${key}`,
+        )
+      }
+      return value
+    }
+    backends.set(name, {
+      type: 's3',
+      bucket: required('bucket'),
+      region: field('region') ?? 'auto',
+      endpoint: required('endpoint'),
+      accessKeyId: required('accessKeyId'),
+      secretAccessKey: required('secretAccessKey'),
+      publicUrl: field('publicUrl'),
+    })
+  }
+  return backends
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * A per-bucket name becomes part of a physical bucket name, so it must be valid
+ * there: lowercase letters, digits and `-`, starting and ending with a letter or
+ * digit, 3 to 40 characters.
+ */
+export const PER_BUCKET_NAME = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
 // ---------------------------------------------------------------------------
 // Shared backend resolution
@@ -266,6 +362,8 @@ export function resolveBuckets(
   input: StorageConfigInput | undefined,
   env: Record<string, string | undefined> = process.env,
 ): ResolvedStorageBuckets {
+  const provisioning = input?.provisioning ?? 'shared'
+  const platformBuckets = platformBucketBackends(env)
   const sharedBackend =
     platformS3Backend(env) ?? resolveSharedBackend(input, env)
   const bucketsInput = input?.buckets
@@ -277,17 +375,35 @@ export function resolveBuckets(
     (declaredNames.length === 1 ? declaredNames[0]! : 'default')
 
   const buckets = new Map<string, ResolvedBucket>()
+  // With the platform's per-bucket config, each bucket uses its own backend and
+  // nothing else: a declared bucket the platform did not pass is an error now,
+  // not a silent fallback to another bucket at first upload.
+  const resolve = (name: string, bucketInput: BucketConfigInput) => {
+    const bucket = resolveSingleBucket(name, bucketInput, sharedBackend, env)
+    if (!platformBuckets) return bucket
+    const backend = platformBuckets.get(name)
+    if (!backend) {
+      throw new Error(
+        `[bunderstack] ${PLATFORM_STORAGE_CONFIG} has no bucket "${name}"; the platform did not provision it`,
+      )
+    }
+    return { ...bucket, backend }
+  }
 
   if (!bucketsInput || Object.keys(bucketsInput).length === 0) {
     // Synthesize a single default bucket
-    const defaultBucket = resolveSingleBucket(
-      defaultBucketName,
-      {},
-      sharedBackend,
-      env,
-    )
-    buckets.set(defaultBucketName, defaultBucket)
-    return { defaultBucket: defaultBucketName, buckets }
+    buckets.set(defaultBucketName, resolve(defaultBucketName, {}))
+    return { defaultBucket: defaultBucketName, buckets, provisioning }
+  }
+
+  if (provisioning === 'per-bucket') {
+    for (const name of declaredNames) {
+      if (!PER_BUCKET_NAME.test(name)) {
+        throw new Error(
+          `[bunderstack] storage bucket "${name}" cannot be provisioned per bucket: use 3-40 lowercase letters, digits and "-"`,
+        )
+      }
+    }
   }
 
   // Validate defaultBucket is declared
@@ -298,11 +414,8 @@ export function resolveBuckets(
   }
 
   for (const [name, bucketInput] of Object.entries(bucketsInput)) {
-    buckets.set(
-      name,
-      resolveSingleBucket(name, bucketInput, sharedBackend, env),
-    )
+    buckets.set(name, resolve(name, bucketInput))
   }
 
-  return { defaultBucket: defaultBucketName, buckets }
+  return { defaultBucket: defaultBucketName, buckets, provisioning }
 }

@@ -161,7 +161,7 @@ HANDLER CONTEXT
 
   db            typed Drizzle instance for your schema
   env           validated environment, typed from the env schema
-  storage       StorageFacade: delete, bucket, sweep, getUrl, upload
+  storage       StorageFacade: delete, bucket, sweep, getUrl, publicUrl, upload
   email         send()
   jobs          enqueue()
   realtime      publish()
@@ -391,7 +391,11 @@ STORAGE
 
 Canonical URL: /api/files/{bucket}/{+path}. transforms: true enables on-the-fly
 image derivatives through Bun.Image. app.storage exposes delete, bucket, sweep,
-getUrl, and upload for server-generated files.
+getUrl, publicUrl, and upload for server-generated files. getUrl gives a public
+bucket's public URL when it has one; publicUrl(key) gives it or undefined.
+storage.provisioning: 'per-bucket' asks the host for a physical bucket per
+declared bucket (public ones publicly readable, each with its own key), passed
+in BUNDERSTACK_STORAGE_CONFIG; names must be 3-40 of [a-z0-9-].
 
 REALTIME
 

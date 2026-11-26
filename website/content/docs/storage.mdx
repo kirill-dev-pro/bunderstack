@@ -76,15 +76,74 @@ bunderstack({
 })
 ```
 
-## Programmatic URLs (`app.storage.getUrl`)
+## A bucket per declared bucket on a host
 
-Use `app.storage.getUrl` to programmatically resolve presigned S3 download URLs in production or local proxy URLs in development:
+By default a hosting platform keeps every declared bucket in one physical bucket,
+each as a key prefix. Set `provisioning: 'per-bucket'` to ask for a physical
+bucket per declared bucket instead:
+
+```ts
+bunderstack({
+  schema,
+  storage: {
+    provisioning: 'per-bucket',
+    defaultBucket: 'documents',
+    buckets: {
+      avatars: { visibility: 'public' },
+      documents: { visibility: 'private' },
+    },
+  },
+})
+```
+
+The blueprint then carries `resources.storage.provisioning: per-bucket`. A host
+that supports it (Bunderhost) creates one bucket per declared bucket, makes the
+`public` ones publicly readable, gives each its own access key and passes them
+all in `BUNDERSTACK_STORAGE_CONFIG`:
+
+```json
+{
+  "buckets": {
+    "avatars": {
+      "bucket": "bh-app-prod-avatars",
+      "endpoint": "https://t3.storage.dev",
+      "region": "auto",
+      "accessKeyId": "tid_…",
+      "secretAccessKey": "tsec_…",
+      "visibility": "public",
+      "publicUrl": "https://bh-app-prod-avatars.t3.tigrisfiles.io"
+    }
+  }
+}
+```
+
+With that config each bucket reads and writes only its own bucket. A declared
+bucket missing from it stops the app at start. Without it, the shared
+`BUNDERSTACK_S3_*` bucket and your own `local`/`s3` settings apply as before.
+Bucket names must then be 3 to 40 lowercase letters, digits and `-`, since they
+become part of a physical bucket name. Object keys do not change: they still
+start with the bucket name (`avatars/<id>`).
+
+## Programmatic URLs (`app.storage.getUrl`, `app.storage.publicUrl`)
+
+Use `app.storage.getUrl` to programmatically resolve download URLs: a public
+bucket's public URL when it has one, otherwise a presigned S3 URL in production
+or the local proxy URL in development:
 
 ```ts
 // Programmatically get download URL for a file key
 const downloadUrl = await app.storage.getUrl('resumes/user_123/cv.pdf', {
   expiresIn: 3600,
 })
+```
+
+`app.storage.publicUrl(key)` returns the permanent URL of a file in a public
+bucket with a public base URL (from the host's per-bucket config, or the bucket's
+own `s3.publicUrl`), for pages, emails and link previews. It returns `undefined`
+for a private bucket or one served through the app:
+
+```ts
+const avatarUrl = app.storage.publicUrl('avatars/u_1.webp') ?? '/api/files/avatars/u_1.webp'
 ```
 
 ## Server-side uploads (`app.storage.upload`)

@@ -17,6 +17,7 @@ export function resolveTestBuckets(
   const resolved = resolveBuckets(input, {})
   return {
     defaultBucket: resolved.defaultBucket,
+    provisioning: resolved.provisioning,
     buckets: new Map(
       [...resolved.buckets].map(([name, bucket]) => [
         name,
