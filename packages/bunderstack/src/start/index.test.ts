@@ -7,6 +7,7 @@ import {
   createApiHandlers,
   createIsomorphicFetch,
   getSessionUser,
+  withTelemetry,
 } from './index'
 
 describe('createApiHandlers', () => {
@@ -131,5 +132,63 @@ describe('auth isolation', () => {
   })
   it('exposes createStartAuthClient from the subpath', () => {
     expect(typeof createStartAuthClient).toBe('function')
+  })
+})
+
+describe('withTelemetry', () => {
+  function telemetryApp() {
+    const captured: unknown[] = []
+    const requests: { route: string; status: number }[] = []
+    const app = {
+      telemetry: {
+        enabled: true,
+        captureException: (error: unknown) => {
+          captured.push(error)
+        },
+        recordRequest: ({
+          route,
+          status,
+        }: {
+          route: string
+          status: number
+        }) => {
+          requests.push({ route, status })
+        },
+      },
+    }
+    return { app, captured, requests }
+  }
+
+  it('reports what an SSR request throws', async () => {
+    const { app, captured, requests } = telemetryApp()
+    const fetch = withTelemetry(app, () => {
+      throw new Error('render failed')
+    })
+    await expect(fetch(new Request('http://x/page'))).rejects.toThrow(
+      'render failed',
+    )
+    expect(captured).toHaveLength(1)
+    expect(requests.map((r) => r.status)).toEqual([500])
+  })
+
+  it('reports nothing when the client went away and the runtime aborted the request', async () => {
+    const { app, captured, requests } = telemetryApp()
+    const controller = new AbortController()
+    const fetch = withTelemetry(app, async (request) => {
+      // An MCP GET waits on its event stream until the client leaves.
+      await new Promise((_, reject) => {
+        request.signal.addEventListener('abort', () =>
+          reject(new DOMException('The connection was closed.', 'AbortError')),
+        )
+      })
+      return new Response('never')
+    })
+    const pending = fetch(
+      new Request('http://x/mcp', { signal: controller.signal }),
+    )
+    controller.abort()
+    await expect(pending).rejects.toThrow('The connection was closed.')
+    expect(captured).toEqual([])
+    expect(requests.map((r) => r.status)).toEqual([499])
   })
 })

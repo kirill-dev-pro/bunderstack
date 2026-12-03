@@ -126,6 +126,12 @@ export function withTelemetry(
       status = response.status
       return response
     } catch (error) {
+      // The client went away (a closed tab, an MCP client ending its event stream) and
+      // the runtime aborted the request: nothing failed on the server, so no issue.
+      if (request.signal.aborted) {
+        status = 499
+        throw error
+      }
       status = 500
       app.telemetry.captureException(error, {
         source: 'http',

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `withTelemetry` no longer reports an issue when the client went away and the
+  runtime aborted the request (`request.signal.aborted`), such as an MCP client
+  closing its event stream: it records the request as 499 instead of a 500
+  with `AbortError: The connection was closed.`
+
 ## 0.35.0
 
 - Storage can ask its host for a physical bucket per declared bucket:
