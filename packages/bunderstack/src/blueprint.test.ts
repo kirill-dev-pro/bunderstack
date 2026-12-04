@@ -269,7 +269,7 @@ test('a per-bucket request reaches the host through the blueprint', () => {
       ...manifest,
       storage: { ...manifest.storage, provisioning: 'per-bucket' },
     },
-    generatorVersion: '0.35.0',
+    generatorVersion: '0.35.1',
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })
@@ -282,7 +282,7 @@ test('a per-bucket request reaches the host through the blueprint', () => {
   // Blueprints without it stay as they were.
   const shared = blueprintFromManifest({
     manifest,
-    generatorVersion: '0.35.0',
+    generatorVersion: '0.35.1',
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })

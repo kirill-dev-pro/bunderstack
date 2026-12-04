@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.35.1
 
 - `withTelemetry` no longer reports an issue when the client went away and the
   runtime aborted the request (`request.signal.aborted`), such as an MCP client
