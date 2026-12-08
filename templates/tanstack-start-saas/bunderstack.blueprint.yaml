@@ -7,7 +7,7 @@ authentication:
     callbackPath: /api/auth/callback/bunderhost
 generator:
   name: bunderstack
-  version: 0.35.1
+  version: 0.36.0
 application:
   framework: tanstack-start
   scripts:

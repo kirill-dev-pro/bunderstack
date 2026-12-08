@@ -1,5 +1,6 @@
 import type { ContactsConfig, ContactsFacade } from './index'
 
+import { safeRedirectPath } from '../redirect'
 import {
   CONTACTS_CAPTURE_PATH,
   normalizeEmail,
@@ -94,10 +95,7 @@ export function createContactsHandler(
     }
     if (limited(req)) return new Response('Too Many Requests', { status: 429 })
     const body = await fields(req)
-    const redirect =
-      body.redirect?.startsWith('/') && !body.redirect.startsWith('//')
-        ? body.redirect
-        : undefined
+    const redirect = safeRedirectPath(body.redirect)
     const done = () =>
       redirect
         ? new Response(null, { status: 303, headers: { Location: redirect } })

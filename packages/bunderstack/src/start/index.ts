@@ -8,6 +8,7 @@ import {
 import { createIsomorphicFetch } from './isomorphic-fetch'
 
 export { createIsomorphicFetch } from './isomorphic-fetch'
+export { safeRedirectPath } from '../redirect'
 
 export type BunderstackStartOptions = {
   /** API mount point. Defaults to '/api'. */
@@ -147,6 +148,26 @@ export function withTelemetry(
       })
     }
   }
+}
+
+/**
+ * Adds the app's security headers (the `securityHeaders` option: nosniff,
+ * framing by the app itself only, `Referrer-Policy`, HSTS over HTTPS) to
+ * everything the server entry serves: rendered pages, static files. API
+ * responses from `app.handler` carry them already. A header the page set
+ * itself is kept.
+ *
+ * @example
+ * // src/server.ts
+ * export default {
+ *   fetch: withSecurityHeaders(app, withTelemetry(app, (req) => handler(req))),
+ * }
+ */
+export function withSecurityHeaders(
+  app: { secureResponse: (request: Request, response: Response) => Response },
+  fetch: (request: Request) => Promise<Response> | Response,
+): (request: Request) => Promise<Response> {
+  return async (request) => app.secureResponse(request, await fetch(request))
 }
 
 function safePathname(url: string): string | undefined {

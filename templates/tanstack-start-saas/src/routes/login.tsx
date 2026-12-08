@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { safeRedirectPath } from 'bunderstack/start'
 import { EyeIcon, EyeOffIcon, Lock, Mail } from 'lucide-react'
 import * as React from 'react'
 import * as v from 'valibot'
@@ -20,6 +21,9 @@ export const Route = createFileRoute('/login')({
 function LoginPage() {
   const navigate = useNavigate()
   const search = Route.useSearch()
+  // Only a path on this site: a link to /login?redirect=https://… must not
+  // send a person who just signed in somewhere else.
+  const target = safeRedirectPath(search.redirect) ?? '/app'
   const [email, setEmail] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [showPassword, setShowPassword] = React.useState(false)
@@ -35,14 +39,13 @@ function LoginPage() {
       const res = await signIn.email({
         email,
         password,
-        callbackURL: search.redirect || '/app',
+        callbackURL: target,
       })
 
       if (res.error) {
         setError(res.error.message ?? 'Failed to sign in')
         setIsPending(false)
       } else {
-        const target = search.redirect || '/app'
         await navigate({ href: target })
       }
     } catch (err: unknown) {
@@ -117,7 +120,7 @@ function LoginPage() {
             </div>
           )}
 
-          <ManagedSignIn callbackURL={search.redirect || '/app'} />
+          <ManagedSignIn callbackURL={target} />
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="space-y-1">

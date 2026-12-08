@@ -141,3 +141,57 @@ test('logs only server errors as 500, not expected client errors', async () => {
     await app.close()
   }
 })
+
+test('API responses carry the security headers; the entry adds them to pages', async () => {
+  const app = await bunderstack({
+    schema: {},
+    database: { url: ':memory:', adapter: libsql() },
+  }).start()
+  const health = await app.handler(
+    new Request('http://app.internal:3000/api/health', {
+      headers: { 'x-forwarded-proto': 'https' },
+    }),
+  )
+  expect(health.status).toBe(200)
+  expect(health.headers.get('x-content-type-options')).toBe('nosniff')
+  expect(health.headers.get('x-frame-options')).toBe('SAMEORIGIN')
+  expect(health.headers.get('strict-transport-security')).toBe(
+    'max-age=31536000',
+  )
+  const missing = await app.handler(new Request('http://test/api/nothing'))
+  expect(missing.status).toBe(404)
+  expect(missing.headers.get('referrer-policy')).toBe(
+    'strict-origin-when-cross-origin',
+  )
+  const page = app.secureResponse(
+    new Request('https://app.test/'),
+    new Response('<html></html>', {
+      headers: { 'content-security-policy': "default-src 'self'" },
+    }),
+  )
+  expect(page.headers.get('content-security-policy')).toBe("default-src 'self'")
+  expect(page.headers.get('x-frame-options')).toBe('SAMEORIGIN')
+  await app.close()
+})
+
+test('securityHeaders changes who may frame the app, or turns them off', async () => {
+  const embedded = await bunderstack({
+    schema: {},
+    database: { url: ':memory:', adapter: libsql() },
+    securityHeaders: { frame: ['https://web.telegram.org'] },
+  }).start()
+  const off = await bunderstack({
+    schema: {},
+    database: { url: ':memory:', adapter: libsql() },
+    securityHeaders: false,
+  }).start()
+  const framed = await embedded.handler(new Request('http://test/api/health'))
+  expect(framed.headers.get('content-security-policy')).toBe(
+    "frame-ancestors 'self' https://web.telegram.org",
+  )
+  expect(framed.headers.has('x-frame-options')).toBe(false)
+  const bare = await off.handler(new Request('http://test/api/health'))
+  expect(bare.headers.has('x-content-type-options')).toBe(false)
+  await embedded.close()
+  await off.close()
+})

@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.36.0
+
+- A stored file the app streams from its own origin can no longer run script
+  as the app. A public bucket without a public URL streams its files through
+  the app; on a host's shared bucket that is every public bucket (Bunderhost
+  sets `BUNDERSTACK_S3_PUBLIC_URL` empty there). Files went out `inline` with
+  the type the uploader declared, so an SVG or HTML file opened from
+  `/api/files/...` ran its scripts with the reader's session; `upload.accept`
+  with `image/*` or `image/svg+xml` let any uploader do it. Such a file (HTML,
+  SVG, XML, JavaScript, or no type) is now sent as a download
+  (`Content-Disposition: attachment`) with `Content-Security-Policy: sandbox`,
+  and every streamed file carries `X-Content-Type-Options: nosniff`. Images
+  still open inline and an SVG in `<img>` still shows. Redirects to a public
+  URL or a presigned URL are unchanged.
+- Security headers: every response from `app.handler` carries
+  `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin`,
+  `Content-Security-Policy: frame-ancestors 'self'` with
+  `X-Frame-Options: SAMEORIGIN`, and over HTTPS (by URL or a proxy's
+  `X-Forwarded-Proto: https`) `Strict-Transport-Security: max-age=31536000`.
+  A header the response already has is kept. Pages and static files come from
+  the server entry: wrap it in `withSecurityHeaders(app, fetch)` from
+  `bunderstack/start`, as the starter now does, and they get the same
+  headers; `app.secureResponse(request, response)` does it for one response.
+  `securityHeaders` in the declaration changes them:
+  `{ frame: ['https://web.telegram.org'] }` for an app other sites embed
+  (`'self'`, `'none'`, `'any'` or origins), `hsts: false` or
+  `{ maxAge, includeSubDomains, preload }`, `headers` for single headers, and
+  `false` for none. **An app shown in another site's frame** that wraps its
+  entry must list that site.
+- The contacts form's `redirect` is resolved the way a browser resolves it
+  and followed only when it stays on the app. The old check (a leading `/`,
+  no `//`) let `/\evil.example` through, which browsers read as
+  `//evil.example`. `safeRedirectPath(value)` from `bunderstack/start` makes
+  the same check for login pages.
+- The starter's login page keeps `?redirect=` to paths on the app
+  (`safeRedirectPath`); until now only better-auth's `callbackURL` check
+  stood between a crafted link and a redirect elsewhere after sign-in. Its
+  server entry sends the security headers and serves Vite's hashed files in
+  `/assets/` with `Cache-Control: public, max-age=31536000, immutable`
+  instead of no cache header at all.
+
 ## 0.35.1
 
 - `withTelemetry` no longer reports an issue when the client went away and the

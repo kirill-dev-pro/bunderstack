@@ -7,6 +7,8 @@ import {
   createApiHandlers,
   createIsomorphicFetch,
   getSessionUser,
+  safeRedirectPath,
+  withSecurityHeaders,
   withTelemetry,
 } from './index'
 
@@ -190,5 +192,31 @@ describe('withTelemetry', () => {
     await expect(pending).rejects.toThrow('The connection was closed.')
     expect(captured).toEqual([])
     expect(requests.map((r) => r.status)).toEqual([499])
+  })
+})
+
+describe('withSecurityHeaders', () => {
+  it('passes every response the entry serves through the app', async () => {
+    const seen: string[] = []
+    const fetch = withSecurityHeaders(
+      {
+        secureResponse: (request, response) => {
+          seen.push(new URL(request.url).pathname)
+          response.headers.set('x-content-type-options', 'nosniff')
+          return response
+        },
+      },
+      async () => new Response('<html></html>'),
+    )
+    const page = await fetch(new Request('https://app.test/boards'))
+    expect(page.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(seen).toEqual(['/boards'])
+  })
+})
+
+describe('safeRedirectPath', () => {
+  it('is exported for login pages', () => {
+    expect(safeRedirectPath('/app?tab=1')).toBe('/app?tab=1')
+    expect(safeRedirectPath('/\\evil.example')).toBeUndefined()
   })
 })

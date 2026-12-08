@@ -25,6 +25,21 @@ curl -X POST /api/auth/sign-in/email \
   -d '{"email":"user@example.com","password":"pass123"}'
 ```
 
+### Sending people back after sign-in
+
+A login page that returns to `?redirect=` must check where it points, or a
+link can send someone who just signed in to another site. `safeRedirectPath`
+keeps only a path on the app's own origin, including the forms a browser
+resolves elsewhere (`//host`, `/\host`):
+
+```ts
+import { safeRedirectPath } from 'bunderstack/start'
+
+const target = safeRedirectPath(search.redirect) ?? '/app'
+await signIn.email({ email, password, callbackURL: target })
+await navigate({ href: target })
+```
+
 ## OAuth
 
 ```ts

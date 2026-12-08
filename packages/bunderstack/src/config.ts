@@ -17,6 +17,7 @@ import type { AnyDb } from './dialect'
 import type { IdempotencyConfig } from './idempotency'
 import type { MessagingConfig } from './messaging'
 import type { RateLimitConfig } from './rate-limit'
+import type { SecurityHeadersConfig } from './security-headers'
 
 import {
   validateEnv,
@@ -247,6 +248,15 @@ export type BunderstackConfig<
    */
   middleware?: AnyMiddleware[]
   rateLimit?: boolean | RateLimitConfig
+  /**
+   * Response headers every app sends unless it says otherwise: no MIME
+   * sniffing, framing by the app itself only, `Referrer-Policy`, and HSTS
+   * over HTTPS. `app.handler` adds them to the API's responses; wrap the
+   * server entry in `withSecurityHeaders(app, …)` from `bunderstack/start`
+   * for pages and static files. `false` sends none; an object changes who may
+   * frame the app, HSTS, or any single header.
+   */
+  securityHeaders?: boolean | SecurityHeadersConfig
   /**
    * People to write to who need not be users: \`app.contacts\` and
    * \`ctx.contacts\` are always there; \`capture\` also accepts sign-ups from

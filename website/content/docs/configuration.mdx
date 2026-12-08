@@ -48,6 +48,47 @@ its own process; see
 import: `database: { adapter: libsql(), seed: () => import('./seed') }`. It
 runs only when asked and never in production; see [Seeding](/docs/seeding).
 
+## Security headers
+
+Every response from `app.handler` carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, a rule that only the app
+itself may show it in a frame (`Content-Security-Policy: frame-ancestors
+'self'` and `X-Frame-Options: SAMEORIGIN`) and, over HTTPS (a proxy's
+`X-Forwarded-Proto: https` counts), `Strict-Transport-Security:
+max-age=31536000`. A header the response already has is kept.
+
+Pages and static files come from your server entry, not from `app.handler`;
+wrap it so they get the same headers:
+
+```ts
+// src/server.ts
+import { withSecurityHeaders, withTelemetry } from 'bunderstack/start'
+
+export default {
+  fetch: withSecurityHeaders(
+    app,
+    withTelemetry(app, (req) => handler(req)),
+  ),
+}
+```
+
+An app shown inside another site, such as a Telegram Mini App, lists those
+sites, or it stops rendering there:
+
+```ts
+bunderstack({
+  securityHeaders: {
+    frame: ['https://web.telegram.org'], // 'self' | 'none' | 'any' | origins
+    hsts: { includeSubDomains: true }, // or false
+    headers: { 'Permissions-Policy': 'camera=(), microphone=()' },
+  },
+})
+```
+
+`headers` adds or replaces single headers; a full `Content-Security-Policy`
+there replaces the frame rule, so keep `frame-ancestors` in it.
+`securityHeaders: false` sends none.
+
 ## Realtime transport
 
 | Configuration                     | Transport | Intended use                            |

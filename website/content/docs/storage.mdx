@@ -19,6 +19,15 @@ curl /api/files/abc123.jpg
 curl -X DELETE /api/files/abc123.jpg  # 204 — owner only by default
 ```
 
+A public bucket with a public URL, and a private bucket on S3, answer with a
+redirect to the storage provider. Otherwise the app streams the file itself,
+from its own origin, with the type the uploader declared. So that an uploaded
+page or SVG cannot run script as the app, such a file (HTML, SVG, XML,
+JavaScript, or no type at all) is sent as a download
+(`Content-Disposition: attachment`) with `Content-Security-Policy: sandbox`;
+every streamed file gets `X-Content-Type-Options: nosniff`. Images keep
+opening inline, and an SVG in `<img>` still shows.
+
 ## Access rules
 
 ```ts

@@ -264,6 +264,12 @@ test('capture is mounted only when configured and never reveals what is known', 
     'application/x-www-form-urlencoded',
   ))!
   expect(offsite.status).toBe(204)
+  // A browser reads `/\evil.example` as `//evil.example`.
+  const backslash = (await post(
+    'email=d%40shop.example&redirect=%2F%5Cevil.example',
+    'application/x-www-form-urlencoded',
+  ))!
+  expect(backslash.status).toBe(204)
 
   const bot = (await post(
     JSON.stringify({ email: 'bot@spam.example', website: 'x' }),

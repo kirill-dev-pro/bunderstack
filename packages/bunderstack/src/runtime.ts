@@ -102,6 +102,7 @@ import {
   createMemoryRealtimePublisher,
   createRedisRealtimePublisher,
 } from './realtime/publisher'
+import { createSecurityHeaders } from './security-headers'
 import { seedRequested } from './seed-request'
 import {
   STORAGE_SWEEP_JOB_NAME,
@@ -260,6 +261,13 @@ export type BunderstackApp<
    * what it caught and handled itself.
    */
   telemetry: Telemetry
+  /**
+   * Adds the app's security headers (the `securityHeaders` option) to a
+   * response the server entry made itself: a page, a static file.
+   * `app.handler`'s responses carry them already. Use `withSecurityHeaders`
+   * from `bunderstack/start` rather than calling it per response.
+   */
+  secureResponse: (request: Request, response: Response) => Response
   startWorker(options?: AppStartWorkerOptions): Promise<WorkerHandle>
   /** Run a queue worker until aborted, then close the application. */
   runWorker(options?: AppRunWorkerOptions): Promise<void>
@@ -992,13 +1000,16 @@ export async function materializeBunderstack<
       return null
     }
 
-    const handler = buildHandler({
+    const secureResponse = createSecurityHeaders(options.securityHeaders)
+    const route = buildHandler({
       authHandler: authEnabled ? (req) => auth.handler(req) : undefined,
       apiHandler,
       inboundHandler: inbound ? (req) => inbound.handle(req) : undefined,
       contactsHandler: createContactsHandler(contacts, options.contacts),
       rateLimit: options.rateLimit,
     })
+    const handler = async (req: Request) =>
+      secureResponse(req, await route(req))
 
     // Hidden handle for the optional `bunderstack/provision` entry. Kept off the
     // public type so provisioning stays opt-in (and drizzle-kit out of this
@@ -1074,6 +1085,7 @@ export async function materializeBunderstack<
       // as `userDb` above.
       jobs: jobs as never,
       telemetry,
+      secureResponse,
       startWorker,
       runWorker,
       close: () => lifecycle.close(),
