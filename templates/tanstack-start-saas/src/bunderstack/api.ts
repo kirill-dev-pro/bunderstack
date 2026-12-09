@@ -1,5 +1,5 @@
 import { defineApi, type ApiContext } from 'bunderstack'
-import { and, count, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq, ne } from 'drizzle-orm'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import * as v from 'valibot'
 
@@ -146,6 +146,27 @@ export const api = {
       return task
     }),
 
+  /** Puts a done task back on the list. */
+  reopenTask: o.protected
+    .route({ method: 'POST', path: '/api/tasks/{taskId}/reopen' })
+    .input(v.object({ taskId: v.pipe(v.string(), v.minLength(1)) }))
+    .output(taskOutput)
+    .handler(async ({ context, input, errors }) => {
+      const [task] = await context.db
+        .update(schema.tasks)
+        .set({ status: 'todo', completedAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(schema.tasks.id, input.taskId),
+            eq(schema.tasks.ownerId, context.user.id),
+          ),
+        )
+        .returning()
+      if (!task) throw errors.NOT_FOUND({ message: 'Task not found' })
+      await context.realtime.publish(schema.tasks, 'update', task)
+      return task
+    }),
+
   /**
    * Queues the digest job instead of sending inline: the request returns at
    * once, the worker sends, and a retry never sends twice for one click
@@ -274,7 +295,7 @@ export const api = {
 
   /**
    * A signed webhook: another system adds a task by POSTing
-   * `{ projectId, title }` with `X-Relay-Signature: sha256=<hex HMAC of the
+   * `{ projectId, title }` with `X-Webhook-Signature: sha256=<hex HMAC of the
    * body under TASKS_WEBHOOK_SECRET>`. Signed requests skip the session
    * lookup, and without the secret every request is refused.
    */
@@ -299,7 +320,7 @@ export const api = {
     .output(v.object({ taskId: v.string() }))
     .handler(async ({ context, input, errors }) => {
       const secret = context.env.TASKS_WEBHOOK_SECRET
-      const signature = input.headers['x-relay-signature']
+      const signature = input.headers['x-webhook-signature']
       if (
         !secret ||
         typeof signature !== 'string' ||
@@ -366,7 +387,7 @@ export const api = {
       const [openTasks] = await context.db
         .select({ value: count() })
         .from(schema.tasks)
-        .where(eq(schema.tasks.status, 'todo'))
+        .where(ne(schema.tasks.status, 'done'))
       const recent = await context.db
         .select()
         .from(schema.projects)
@@ -378,6 +399,76 @@ export const api = {
         openTasks: openTasks?.value ?? 0,
         recent,
       }
+    }),
+
+  /** Everyone with an account, newest first. Admin only. */
+  adminUsers: adminProcedure
+    .route({ method: 'GET', path: '/api/admin/users' })
+    .input(v.optional(v.object({})))
+    .output(
+      v.array(
+        v.object({
+          id: v.string(),
+          name: v.string(),
+          email: v.string(),
+          role: v.picklist(['user', 'admin']),
+          emailVerified: v.boolean(),
+          createdAt: v.date(),
+          projects: v.number(),
+        }),
+      ),
+    )
+    .handler(async ({ context }) => {
+      return context.db
+        .select({
+          id: schema.user.id,
+          name: schema.user.name,
+          email: schema.user.email,
+          role: schema.user.role,
+          emailVerified: schema.user.emailVerified,
+          createdAt: schema.user.createdAt,
+          projects: count(schema.projects.id),
+        })
+        .from(schema.user)
+        .leftJoin(schema.projects, eq(schema.projects.ownerId, schema.user.id))
+        .groupBy(schema.user.id)
+        .orderBy(desc(schema.user.createdAt))
+        .limit(500)
+    }),
+
+  /**
+   * Every project across all accounts, with its owner. The generated
+   * `projects.list` only ever returns the caller's own rows, so the admin
+   * view needs its own read.
+   */
+  adminProjects: adminProcedure
+    .route({ method: 'GET', path: '/api/admin/projects' })
+    .input(v.optional(v.object({})))
+    .output(
+      v.array(
+        v.object({
+          ...projectOutput.entries,
+          ownerName: v.nullable(v.string()),
+          ownerEmail: v.nullable(v.string()),
+        }),
+      ),
+    )
+    .handler(async ({ context }) => {
+      const rows = await context.db
+        .select({
+          project: schema.projects,
+          ownerName: schema.user.name,
+          ownerEmail: schema.user.email,
+        })
+        .from(schema.projects)
+        .leftJoin(schema.user, eq(schema.user.id, schema.projects.ownerId))
+        .orderBy(desc(schema.projects.createdAt))
+        .limit(500)
+      return rows.map(({ project, ownerName, ownerEmail }) => ({
+        ...project,
+        ownerName,
+        ownerEmail,
+      }))
     }),
 }
 

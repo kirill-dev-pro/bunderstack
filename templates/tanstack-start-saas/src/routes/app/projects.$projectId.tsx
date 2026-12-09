@@ -1,9 +1,17 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { ChevronRight, ImagePlus, Mail, Trash2, Upload } from 'lucide-react'
 import * as React from 'react'
 
-import type { Attachment, Project, Task } from '~/api'
+import type { Attachment, Task } from '~/api'
 
-import { DeliveryRail } from '~/components/delivery-rail'
+import { CopyButton } from '~/components/copy-button'
+import { EmptyState } from '~/components/empty-state'
+import { FormError } from '~/components/form-error'
+import {
+  ProjectStatusBadge,
+  ProjectStatusSteps,
+} from '~/components/project-status'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import {
@@ -13,418 +21,514 @@ import {
   CardHeader,
   CardTitle,
 } from '~/components/ui/card'
+import { Checkbox } from '~/components/ui/checkbox'
 import { Input } from '~/components/ui/input'
+import { describeDue, formatSize } from '~/lib/format'
+import { cn } from '~/lib/utils'
 
 export const Route = createFileRoute('/app/projects/$projectId')({
-  component: ProjectDetailPage,
+  component: ProjectPage,
 })
 
-function ProjectDetailPage() {
+function ProjectPage() {
   const { projectId } = Route.useParams()
   const { api } = Route.useRouteContext()
+  const queryClient = useQueryClient()
+  const [notice, setNotice] = React.useState<string | null>(null)
+  const [noticeError, setNoticeError] = React.useState<string | null>(null)
 
-  const [project, setProject] = React.useState<Project | null>(null)
-  const [tasks, setTasks] = React.useState<Task[]>([])
-  const [attachments, setAttachments] = React.useState<Attachment[]>([])
-  const [inboxAddress, setInboxAddress] = React.useState<string | null>(null)
-  const [taskTitle, setTaskTitle] = React.useState('')
-  const [isTaskPending, setIsTaskPending] = React.useState(false)
-  const [taskError, setTaskError] = React.useState<string | null>(null)
-  const [uploadFile, setUploadFile] = React.useState<File | null>(null)
-  const [isUploading, setIsUploading] = React.useState(false)
-  const [uploadMessage, setUploadMessage] = React.useState<string | null>(null)
-  const [digestMessage, setDigestMessage] = React.useState<string | null>(null)
-  const [coverMessage, setCoverMessage] = React.useState<string | null>(null)
+  const project = useQuery(
+    api.projects.get.queryOptions({ input: { id: projectId } }),
+  )
+  const refreshProject = () =>
+    queryClient.invalidateQueries({ queryKey: api.projects.key() })
 
-  const loadData = React.useCallback(async () => {
-    try {
-      const [projRes, taskRes, attachmentRes] = await Promise.all([
-        api.projects.list.call({ limit: 100 }),
-        api.tasks.list.call({ limit: 100, filters: { projectId } }),
-        api.attachments.list.call({ limit: 100, filters: { projectId } }),
-      ])
-      const found = projRes.items.find((project) => project.id === projectId)
-      setProject(found ?? null)
-      setTasks(taskRes.items)
-      setAttachments(attachmentRes.items)
-    } catch {
-      // fallback
-    }
-  }, [api, projectId])
-
-  React.useEffect(() => {
-    void loadData()
-    api.projectInbox
-      .call({ projectId })
-      .then(({ address }) => setInboxAddress(address))
-      .catch(() => setInboxAddress(null))
-  }, [api, loadData, projectId])
-
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!taskTitle.trim()) return
-    setTaskError(null)
-    setIsTaskPending(true)
-
-    try {
-      await api.addTask.call({ projectId, title: taskTitle })
-
-      setTaskTitle('')
-      void loadData()
-    } catch (err: unknown) {
-      setTaskError(err instanceof Error ? err.message : 'Failed to add task')
-    } finally {
-      setIsTaskPending(false)
-    }
-  }
-
-  const handleCompleteTask = async (taskId: string) => {
-    try {
-      await api.completeTask.call({ taskId })
-      void loadData()
-    } catch {
-      // silent fail
-    }
-  }
-
-  // Two steps: the browser uploads to the private bucket, then the server
-  // checks the file is the caller's and links it to the project.
-  const handleUploadFile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!uploadFile) return
-    setIsUploading(true)
-    setUploadMessage(null)
-
-    try {
-      const { fileId } = await api.files['project-files'].upload(uploadFile)
-      await api.attachFile.call({ projectId, fileId })
-      setUploadFile(null)
-      void loadData()
-    } catch (err: unknown) {
-      setUploadMessage(err instanceof Error ? err.message : 'Upload failed')
-    } finally {
-      setIsUploading(false)
-    }
-  }
-
-  const handleRemoveAttachment = async (attachmentId: string) => {
-    await api.removeAttachment.call({ attachmentId }).catch(() => {})
-    void loadData()
-  }
-
-  const handleCover = async (file: File | undefined) => {
-    if (!file) return
-    setCoverMessage(null)
-    try {
+  const updateStatus = useMutation(
+    api.projects.update.mutationOptions({ onSettled: refreshProject }),
+  )
+  const setCover = useMutation({
+    mutationFn: async (file: File) => {
       const { fileId } = await api.files.public.upload(file)
-      setProject(await api.setProjectCover.call({ projectId, fileId }))
-    } catch (err: unknown) {
-      setCoverMessage(err instanceof Error ? err.message : 'Upload failed')
-    }
+      return api.setProjectCover.call({ projectId, fileId })
+    },
+    onMutate: () => setNoticeError(null),
+    onError: (err) => setNoticeError(err.message),
+    onSettled: refreshProject,
+  })
+  const digest = useMutation(
+    api.requestDigest.mutationOptions({
+      onMutate: () => {
+        setNotice(null)
+        setNoticeError(null)
+      },
+      onSuccess: () =>
+        setNotice('Digest queued. It arrives in your inbox in a moment.'),
+      onError: (err) => setNoticeError(err.message),
+    }),
+  )
+
+  if (project.isPending) {
+    return (
+      <div
+        aria-busy
+        className="border-border bg-card h-64 animate-pulse rounded-xl border"
+      />
+    )
   }
 
-  const handleDigest = async () => {
-    setDigestMessage(null)
-    try {
-      await api.requestDigest.call({ projectId })
-      setDigestMessage('Queued. The worker emails it to you in a moment.')
-    } catch (err: unknown) {
-      setDigestMessage(err instanceof Error ? err.message : 'Not queued')
-    }
+  if (!project.data) {
+    return (
+      <EmptyState
+        title="This project is not available"
+        description="It may have been deleted, or it belongs to another account."
+        action={
+          <Button size="sm" asChild>
+            <Link to="/app/projects">All projects</Link>
+          </Button>
+        }
+      />
+    )
   }
+
+  const { name, clientName, status, dueAt, coverUrl } = project.data
+  const due = describeDue(dueAt)
 
   return (
-    <div className="space-y-8">
-      {/* Navigation Breadcrumb */}
-      <div className="flex items-center space-x-2 text-xs text-[#17211B]/60">
-        <Link to="/app/projects" className="hover:underline">
-          Projects
-        </Link>
-        <span>/</span>
-        <span className="font-medium text-[#17211B]">
-          {project?.name || projectId}
-        </span>
-      </div>
+    <>
+      <nav aria-label="Breadcrumb">
+        <ol className="text-muted-foreground flex items-center gap-1 text-sm">
+          <li>
+            <Link to="/app/projects" className="hover:text-foreground">
+              Projects
+            </Link>
+          </li>
+          <li aria-hidden>
+            <ChevronRight className="size-3.5" />
+          </li>
+          <li aria-current="page" className="text-foreground truncate">
+            {name}
+          </li>
+        </ol>
+      </nav>
 
-      {/* Cover, served from the public bucket and resized on the fly */}
-      {project?.coverUrl && (
+      {coverUrl ? (
+        // The public bucket resizes on the fly: ask for the size shown.
         <img
-          src={`${project.coverUrl}?w=1200&format=webp`}
+          src={`${coverUrl}?w=1600&format=webp`}
           alt=""
-          className="h-40 w-full rounded-[16px] object-cover"
+          className="-mt-2 h-44 w-full rounded-xl object-cover"
         />
-      )}
+      ) : null}
 
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-[#17211B]/10 pb-6 md:flex-row md:items-center">
-        <div>
-          <div className="flex items-center space-x-3">
-            <h1 className="font-display text-3xl font-bold tracking-tight">
-              {project?.name || 'Project Workspace'}
-            </h1>
-            <Badge variant="primary">{project?.status || 'Active'}</Badge>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight">{name}</h1>
+            <ProjectStatusBadge status={status} />
           </div>
-          <p className="mt-1 text-sm text-[#17211B]/70">
-            Client: {project?.clientName || 'Direct'}
+          <p className="text-muted-foreground text-sm">
+            {clientName || 'No client yet'}
+            <span aria-hidden> · </span>
+            <span
+              className={cn(
+                due.overdue && 'text-tone-red-foreground font-medium',
+              )}
+            >
+              {due.text}
+            </span>
           </p>
         </div>
-        <div className="flex flex-col items-start gap-2 md:items-end">
-          <div className="flex gap-2">
-            <label className="inline-flex h-9 cursor-pointer items-center rounded-[10px] border border-[#17211B]/15 px-3 text-sm font-medium hover:bg-[#DCEBDD]/50">
-              {project?.coverUrl ? 'Change cover' : 'Add cover'}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            asChild
+            className={cn(
+              setCover.isPending && 'pointer-events-none opacity-60',
+            )}
+          >
+            <label>
+              <ImagePlus />
+              {setCover.isPending
+                ? 'Uploading…'
+                : coverUrl
+                  ? 'Change cover'
+                  : 'Add cover'}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/gif,image/webp"
                 className="sr-only"
-                onChange={(e) => void handleCover(e.target.files?.[0])}
+                disabled={setCover.isPending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) setCover.mutate(file)
+                  e.target.value = ''
+                }}
               />
             </label>
-            <Button size="sm" onClick={() => void handleDigest()}>
-              Email me a digest
-            </Button>
-          </div>
-          {(digestMessage || coverMessage) && (
-            <p className="text-xs text-[#17211B]/70">
-              {digestMessage || coverMessage}
-            </p>
-          )}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={digest.isPending}
+            onClick={() => digest.mutate({ projectId })}
+          >
+            <Mail />
+            Email me a digest
+          </Button>
+        </div>
+      </header>
+
+      {notice ? (
+        <p role="status" className="text-muted-foreground text-sm">
+          {notice}
+        </p>
+      ) : null}
+      <FormError message={noticeError} />
+
+      <section aria-labelledby="status-heading" className="space-y-3">
+        <h2 id="status-heading" className="text-sm font-medium">
+          Status
+        </h2>
+        <ProjectStatusSteps
+          status={updateStatus.variables?.status ?? status}
+          pending={updateStatus.isPending}
+          onChange={(next) =>
+            updateStatus.mutate({ id: projectId, status: next })
+          }
+        />
+        <FormError message={updateStatus.error?.message} />
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <TasksCard projectId={projectId} />
+        <div className="space-y-6">
+          <FilesCard projectId={projectId} />
+          <ElsewhereCard projectId={projectId} />
         </div>
       </div>
-
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
-        {/* Left Column: Deliverables & Tasks */}
-        <div className="space-y-6 md:col-span-7">
-          {/* Add Task Form */}
-          <Card className="p-6">
-            <CardHeader className="p-0 pb-4">
-              <CardTitle className="text-xl">Add Deliverable Task</CardTitle>
-              <CardDescription>
-                Track upcoming task milestones for client signoff.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              {taskError && (
-                <div role="alert" className="mb-3 text-sm text-red-600">
-                  {taskError}
-                </div>
-              )}
-              <form onSubmit={handleAddTask} className="flex space-x-3">
-                <Input
-                  type="text"
-                  placeholder="e.g. Complete responsive Figma prototype"
-                  value={taskTitle}
-                  onChange={(e) => setTaskTitle(e.target.value)}
-                  disabled={isTaskPending}
-                  required
-                  className="flex-1"
-                />
-                <Button
-                  type="submit"
-                  disabled={isTaskPending || !taskTitle.trim()}
-                >
-                  {isTaskPending ? 'Adding...' : 'Add Task'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          {/* Tasks List */}
-          <Card className="p-6">
-            <CardHeader className="p-0 pb-4">
-              <CardTitle className="text-xl">Project Deliverables</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {tasks.length === 0 ? (
-                <div className="space-y-3 py-6 text-center">
-                  <p className="text-sm text-[#17211B]/70">
-                    No deliverables added yet.
-                  </p>
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      document.querySelector<HTMLInputElement>('input')?.focus()
-                    }
-                  >
-                    Add the next deliverable
-                  </Button>
-                </div>
-              ) : (
-                <div className="divide-y divide-[#17211B]/10">
-                  {tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className="flex items-center justify-between py-3"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <input
-                          type="checkbox"
-                          checked={task.status === 'done'}
-                          onChange={() => handleCompleteTask(task.id)}
-                          className="h-4 w-4 rounded border-[#17211B]/30 text-[#315CF5] focus:ring-[#315CF5]"
-                        />
-                        <span
-                          className={
-                            task.status === 'done'
-                              ? 'text-[#17211B]/50 line-through'
-                              : 'font-medium'
-                          }
-                        >
-                          {task.title}
-                        </span>
-                      </div>
-                      {task.status === 'done' ? (
-                        <Badge variant="secondary">Completed</Badge>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleCompleteTask(task.id)}
-                        >
-                          Mark done
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Attachment Upload Card */}
-          <Card className="p-6">
-            <CardHeader className="p-0 pb-3">
-              <CardTitle className="text-lg">Project Attachments</CardTitle>
-              <CardDescription>
-                Private files: only you can download them.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 p-0">
-              {uploadMessage && (
-                <div role="alert" className="text-xs font-medium text-red-600">
-                  {uploadMessage}
-                </div>
-              )}
-              {attachments.length > 0 && (
-                <ul className="divide-y divide-[#17211B]/10">
-                  {attachments.map((attachment) => (
-                    <li
-                      key={attachment.id}
-                      className="flex items-center gap-3 py-2 text-sm"
-                    >
-                      {attachment.contentType.startsWith('image/') ? (
-                        <img
-                          src={api.files['project-files'].url(
-                            attachment.fileId,
-                            { w: 160, format: 'webp' },
-                          )}
-                          alt=""
-                          className="h-10 w-10 rounded-[8px] object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#DCEBDD] text-[10px] font-semibold uppercase">
-                          {attachment.filename.split('.').pop()?.slice(0, 4)}
-                        </span>
-                      )}
-                      <a
-                        href={api.files['project-files'].url(attachment.fileId)}
-                        className="flex-1 truncate font-medium hover:underline"
-                      >
-                        {attachment.filename}
-                      </a>
-                      <span className="text-xs text-[#17211B]/50">
-                        {formatSize(attachment.size)}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          void handleRemoveAttachment(attachment.id)
-                        }
-                      >
-                        Remove
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <form
-                onSubmit={handleUploadFile}
-                className="flex items-center space-x-3"
-              >
-                <input
-                  type="file"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="flex-1 text-xs text-[#17211B] file:mr-4 file:rounded-[10px] file:border-0 file:bg-[#DCEBDD] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-[#17211B]"
-                  disabled={isUploading}
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={isUploading || !uploadFile}
-                >
-                  {isUploading ? 'Uploading...' : 'Upload Attachment'}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column: Delivery Rail */}
-        <div className="space-y-6 md:col-span-5">
-          <Card className="p-6">
-            <CardHeader className="p-0 pb-4">
-              <CardTitle className="text-xl">Delivery Rail Status</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <DeliveryRail />
-            </CardContent>
-          </Card>
-
-          <Card className="p-6">
-            <CardHeader className="p-0 pb-3">
-              <CardTitle className="text-lg">Add tasks from anywhere</CardTitle>
-              <CardDescription>
-                Tasks arrive here by email and by webhook too.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 p-0 text-sm">
-              <div className="space-y-1">
-                <p className="font-medium">By email</p>
-                {inboxAddress ? (
-                  <p className="text-[#17211B]/70">
-                    Send from your account's address to{' '}
-                    <code className="rounded bg-[#DCEBDD]/60 px-1 break-all">
-                      {inboxAddress}
-                    </code>
-                    . The subject becomes the task.
-                  </p>
-                ) : (
-                  <p className="text-[#17211B]/70">
-                    Appears once a domain receives mail for this app.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <p className="font-medium">By webhook</p>
-                <p className="text-[#17211B]/70">
-                  POST <code>{'{ projectId, title }'}</code> to{' '}
-                  <code>/api/webhooks/tasks</code>, signed with{' '}
-                  <code>TASKS_WEBHOOK_SECRET</code>.
-                </p>
-                <code className="block rounded bg-[#DCEBDD]/60 p-2 text-xs break-all">
-                  {projectId}
-                </code>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+    </>
   )
 }
 
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+function TasksCard({ projectId }: { projectId: string }) {
+  const { api } = Route.useRouteContext()
+  const queryClient = useQueryClient()
+  const [title, setTitle] = React.useState('')
+
+  const tasks = useQuery(
+    api.tasks.list.queryOptions({
+      input: { limit: 500, filters: { projectId } },
+    }),
+  )
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: api.tasks.key() })
+  const add = useMutation(
+    api.addTask.mutationOptions({
+      onSuccess: () => setTitle(''),
+      onSettled: refresh,
+    }),
+  )
+  const complete = useMutation(
+    api.completeTask.mutationOptions({ onSettled: refresh }),
+  )
+  const reopen = useMutation(
+    api.reopenTask.mutationOptions({ onSettled: refresh }),
+  )
+
+  const all = tasks.data?.items ?? []
+  const open = all.filter((task) => task.status !== 'done')
+  const done = all.filter((task) => task.status === 'done')
+  const busy = complete.isPending || reopen.isPending
+
+  const toggle = (task: Task) =>
+    task.status === 'done'
+      ? reopen.mutate({ taskId: task.id })
+      : complete.mutate({ taskId: task.id })
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-baseline justify-between">
+        <CardTitle>Tasks</CardTitle>
+        {all.length > 0 ? (
+          <span className="text-muted-foreground text-xs tabular-nums">
+            {done.length} of {all.length} done
+          </span>
+        ) : null}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (title.trim()) add.mutate({ projectId, title: title.trim() })
+          }}
+        >
+          <Input
+            aria-label="New task"
+            placeholder="Add a task"
+            value={title}
+            maxLength={200}
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={add.isPending}
+          />
+          <Button type="submit" disabled={add.isPending || !title.trim()}>
+            Add
+          </Button>
+        </form>
+        <FormError message={add.error?.message} />
+
+        {tasks.isPending ? (
+          <div
+            aria-busy
+            className="bg-secondary h-24 animate-pulse rounded-lg"
+          />
+        ) : all.length === 0 ? (
+          <p className="text-muted-foreground py-6 text-center text-sm">
+            No tasks yet. Add one above, or send one in by email.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {open.length > 0 ? (
+              <TaskList tasks={open} busy={busy} onToggle={toggle} />
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Every task is done.
+              </p>
+            )}
+            {done.length > 0 ? (
+              <div className="space-y-1">
+                <h3 className="text-muted-foreground text-xs font-medium">
+                  Done
+                </h3>
+                <TaskList tasks={done} busy={busy} onToggle={toggle} />
+              </div>
+            ) : null}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function TaskList({
+  tasks,
+  busy,
+  onToggle,
+}: {
+  tasks: Task[]
+  busy: boolean
+  onToggle: (task: Task) => void
+}) {
+  return (
+    <ul className="-mx-2">
+      {tasks.map((task) => {
+        const done = task.status === 'done'
+        return (
+          <li key={task.id}>
+            <label className="hover:bg-secondary/60 flex cursor-pointer items-start gap-3 rounded-md px-2 py-2">
+              <Checkbox
+                className="mt-0.5"
+                checked={done}
+                disabled={busy}
+                onChange={() => onToggle(task)}
+              />
+              <span
+                className={cn(
+                  'flex-1 text-sm',
+                  done && 'text-muted-foreground line-through',
+                )}
+              >
+                {task.title}
+              </span>
+              {task.status === 'doing' ? (
+                <Badge tone="blue">In progress</Badge>
+              ) : null}
+            </label>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function FilesCard({ projectId }: { projectId: string }) {
+  const { api } = Route.useRouteContext()
+  const queryClient = useQueryClient()
+  const attachments = useQuery(
+    api.attachments.list.queryOptions({
+      input: { limit: 100, filters: { projectId } },
+    }),
+  )
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: api.attachments.key() })
+
+  // Two steps: the browser uploads to the private bucket, then the server
+  // checks the file is the caller's and links it to the project.
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const { fileId } = await api.files['project-files'].upload(file)
+      return api.attachFile.call({ projectId, fileId })
+    },
+    onSettled: refresh,
+  })
+  const remove = useMutation(
+    api.removeAttachment.mutationOptions({ onSettled: refresh }),
+  )
+
+  const files = attachments.data?.items ?? []
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Files</CardTitle>
+        <CardDescription>Only you can open them.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {files.length > 0 ? (
+          <ul className="-mx-2">
+            {files.map((file) => (
+              <FileRow
+                key={file.id}
+                file={file}
+                removing={remove.isPending}
+                onRemove={() => remove.mutate({ attachmentId: file.id })}
+              />
+            ))}
+          </ul>
+        ) : attachments.isPending ? null : (
+          <p className="text-muted-foreground text-sm">No files yet.</p>
+        )}
+        <FormError message={upload.error?.message ?? remove.error?.message} />
+        <Button
+          variant="secondary"
+          size="sm"
+          asChild
+          className={cn(
+            'w-full',
+            upload.isPending && 'pointer-events-none opacity-60',
+          )}
+        >
+          <label>
+            <Upload />
+            {upload.isPending
+              ? `Uploading ${upload.variables?.name ?? ''}…`
+              : 'Upload a file'}
+            <input
+              type="file"
+              className="sr-only"
+              disabled={upload.isPending}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) upload.mutate(file)
+                e.target.value = ''
+              }}
+            />
+          </label>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
+
+function FileRow({
+  file,
+  removing,
+  onRemove,
+}: {
+  file: Attachment
+  removing: boolean
+  onRemove: () => void
+}) {
+  const { api } = Route.useRouteContext()
+  const bucket = api.files['project-files']
+  return (
+    <li className="group hover:bg-secondary/60 flex items-center gap-3 rounded-md px-2 py-1.5">
+      {file.contentType.startsWith('image/') ? (
+        <img
+          src={bucket.url(file.fileId, { w: 80, format: 'webp' })}
+          alt=""
+          className="size-9 shrink-0 rounded-md object-cover"
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="bg-secondary text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold uppercase"
+        >
+          {file.filename.split('.').pop()?.slice(0, 4)}
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <a
+          href={bucket.url(file.fileId)}
+          className="block truncate text-sm font-medium hover:underline"
+        >
+          {file.filename}
+        </a>
+        <span className="text-muted-foreground text-xs">
+          {formatSize(file.size)}
+        </span>
+      </span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Remove ${file.filename}`}
+        title="Remove"
+        disabled={removing}
+        onClick={onRemove}
+        className="text-muted-foreground hover:text-destructive opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+      >
+        <Trash2 />
+      </Button>
+    </li>
+  )
+}
+
+function ElsewhereCard({ projectId }: { projectId: string }) {
+  const { api } = Route.useRouteContext()
+  const inbox = useQuery(
+    api.projectInbox.queryOptions({ input: { projectId } }),
+  )
+  const address = inbox.data?.address
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Add tasks from elsewhere</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5 text-sm">
+        <div className="space-y-1.5">
+          <p className="font-medium">By email</p>
+          {address ? (
+            <>
+              <p className="text-muted-foreground">
+                Write from your account’s address. The subject becomes the task.
+              </p>
+              <CopyField value={address} label="Copy email address" />
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              {inbox.isPending
+                ? 'Checking…'
+                : 'Not set up for this app yet: it needs a domain that receives mail.'}
+            </p>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <p className="font-medium">From other tools</p>
+          <p className="text-muted-foreground">
+            The tasks webhook adds a task to this project by its ID.
+          </p>
+          <CopyField value={projectId} label="Copy project ID" />
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+function CopyField({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="bg-secondary flex items-center gap-1 rounded-md py-1 ps-2.5 pe-1">
+      <code className="min-w-0 flex-1 truncate font-mono text-xs">{value}</code>
+      <CopyButton value={value} label={label} />
+    </div>
+  )
 }

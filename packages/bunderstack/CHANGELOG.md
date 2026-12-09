@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- The SaaS template has a new design and is called Handoff by default
+  (`PUBLIC_APP_NAME`, which now names the landing page, the sidebar, the
+  sign-in pages and the page title). Colours, radii and fonts are tokens in
+  `src/styles.css`; project statuses have one label, hint and colour each in
+  `src/lib/project-status.ts`. The landing page shows the product drawn with
+  the app's own components. The workspace and the admin area share one
+  sidebar, and admins see the admin links in it.
+- The template's project page opens again: `routes/app/projects.tsx` became
+  `projects.index.tsx`, so `/app/projects/<id>` no longer renders the list.
+  On that page the status moves with one click, finished tasks can be
+  reopened (`reopenTask`), and files are attached and removed in place.
+- The template's admin area reads real data: `adminUsers` and
+  `adminProjects` list every account and every project, and
+  `adminOverview` counts tasks that are not done as open, `doing` included.
+- The template's task webhook reads `X-Webhook-Signature` instead of
+  `X-Relay-Signature`. **A tool that already posts to it** sends the new
+  header.
+
 ## 0.36.0
 
 - A stored file the app streams from its own origin can no longer run script

@@ -1,153 +1,100 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import * as React from 'react'
 
-import { Badge } from '~/components/ui/badge'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '~/components/ui/card'
+import { Cell, DataTable } from '~/components/data-table'
+import { EmptyState } from '~/components/empty-state'
+import { PageHeader } from '~/components/page-header'
+import { ProjectStatusBadge } from '~/components/project-status'
+import { Button } from '~/components/ui/button'
+import { formatDate } from '~/lib/format'
 
 export const Route = createFileRoute('/admin/')({
   component: AdminOverviewPage,
 })
 
-interface OverviewData {
-  users: number
-  projects: number
-  openTasks: number
-  recent: Array<{ id: string; name: string; ownerId: string }>
-}
-
 function AdminOverviewPage() {
-  const { adminAuth, api } = Route.useRouteContext()
-  const [data, setData] = React.useState<OverviewData | null>(null)
-  const [loading, setLoading] = React.useState(true)
+  const { api } = Route.useRouteContext()
+  const overview = useQuery(api.adminOverview.queryOptions({ input: {} }))
+  const data = overview.data
 
-  React.useEffect(() => {
-    let active = true
-    api.adminOverview
-      .call()
-      .then((json) => {
-        if (active) {
-          setData(json)
-          setLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [api])
+  const stats = [
+    { label: 'Accounts', value: data?.users, to: '/admin/users' as const },
+    {
+      label: 'Projects',
+      value: data?.projects,
+      to: '/admin/projects' as const,
+    },
+    { label: 'Open tasks', value: data?.openTasks },
+  ]
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-[#FFFDF7]">
-          System Pulse & Admin Portal
-        </h1>
-        <p className="mt-1 text-sm text-[#FFFDF7]/70">
-          Authenticated as{' '}
-          <span className="font-semibold text-[#DCEBDD]">
-            {adminAuth.user.name || adminAuth.user.email}
-          </span>{' '}
-          ({adminAuth.role})
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Platform"
+        description="Every account and project in the app. Only admins see this."
+      />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <Card className="border-[#FFFDF7]/15 bg-[#0F1713] text-[#FFFDF7]">
-          <CardHeader className="pb-2">
-            <CardDescription className="font-mono text-xs text-[#FFFDF7]/60 uppercase">
-              System Health
-            </CardDescription>
-            <CardTitle className="font-mono text-2xl font-bold text-[#DCEBDD]">
-              HEALTHY
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-[#FFFDF7]/70">
-              Bunderstack runtime & LibSQL connected
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#FFFDF7]/15 bg-[#0F1713] text-[#FFFDF7]">
-          <CardHeader className="pb-2">
-            <CardDescription className="font-mono text-xs text-[#FFFDF7]/60 uppercase">
-              Total Platform Projects
-            </CardDescription>
-            <CardTitle className="font-mono text-3xl font-bold text-[#315CF5]">
-              {loading ? '...' : (data?.projects ?? 0)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-[#FFFDF7]/70">
-              Real-time owner-scoped tenant databases
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#FFFDF7]/15 bg-[#0F1713] text-[#FFFDF7]">
-          <CardHeader className="pb-2">
-            <CardDescription className="font-mono text-xs text-[#FFFDF7]/60 uppercase">
-              Auth Context Status
-            </CardDescription>
-            <div className="pt-1">
-              <Badge variant="accent" className="font-mono text-xs">
-                {adminAuth.isAdmin ? 'IS_ADMIN_VERIFIED' : 'GUEST'}
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-[#FFFDF7]/70">
-              Gated by TanStack Start /admin route context
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Admin Audit & Worker Activity */}
-      <Card className="space-y-4 border-[#FFFDF7]/15 bg-[#0F1713] p-6 text-[#FFFDF7]">
-        <h2 className="font-display text-xl font-bold text-[#FFFDF7]">
-          Platform Event Stream
-        </h2>
-        <div className="space-y-3 font-mono text-xs text-[#FFFDF7]/80">
-          <div className="flex items-center justify-between border-b border-[#FFFDF7]/10 py-2">
-            <span>[SYS_WORKER] Background queue listener active</span>
-            <Badge
-              variant="outline"
-              className="border-[#DCEBDD]/30 text-[#DCEBDD]"
-            >
-              ONLINE
-            </Badge>
+      <dl className="grid gap-3 sm:grid-cols-3">
+        {stats.map((stat) => (
+          <div
+            key={stat.label}
+            className="border-border bg-card rounded-xl border px-5 py-4 shadow-xs"
+          >
+            <dt className="text-muted-foreground text-sm">{stat.label}</dt>
+            <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">
+              {stat.value ?? (
+                <span className="text-muted-foreground/50">–</span>
+              )}
+            </dd>
           </div>
-          <div className="flex items-center justify-between border-b border-[#FFFDF7]/10 py-2">
-            <span>[AUTH_CONTEXT] /admin route guard enforced</span>
-            <Badge
-              variant="outline"
-              className="border-[#315CF5]/30 text-[#315CF5]"
-            >
-              SECURE
-            </Badge>
-          </div>
-          <div className="flex items-center justify-between py-2">
-            <span>
-              [SYNC_ENGINE] Real-time table subscription handler ready
-            </span>
-            <Badge
-              variant="outline"
-              className="border-[#E9A23B]/30 text-[#E9A23B]"
-            >
-              LISTENING
-            </Badge>
-          </div>
+        ))}
+      </dl>
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-medium">Newest projects</h2>
+          <Button variant="link" size="sm" asChild>
+            <Link to="/admin/projects">All projects</Link>
+          </Button>
         </div>
-      </Card>
-    </div>
+        {overview.isPending ? (
+          <div
+            aria-busy
+            className="border-border bg-card h-40 animate-pulse rounded-xl border"
+          />
+        ) : !data || data.recent.length === 0 ? (
+          <EmptyState
+            title="No projects yet"
+            description="Projects appear here as soon as anyone creates one."
+          />
+        ) : (
+          <DataTable
+            columns={[
+              { label: 'Project' },
+              { label: 'Status' },
+              { label: 'Created', className: 'text-right' },
+            ]}
+          >
+            {data.recent.map((project) => (
+              <tr key={project.id}>
+                <Cell>
+                  <p className="font-medium">{project.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {project.clientName || 'No client'}
+                  </p>
+                </Cell>
+                <Cell>
+                  <ProjectStatusBadge status={project.status} />
+                </Cell>
+                <Cell className="text-muted-foreground text-right">
+                  {formatDate(project.createdAt)}
+                </Cell>
+              </tr>
+            ))}
+          </DataTable>
+        )}
+      </section>
+    </>
   )
 }

@@ -4,23 +4,28 @@ import * as React from 'react'
 
 import { cn } from '~/lib/utils'
 
-const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-[10px] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#315CF5] disabled:pointer-events-none disabled:opacity-50 cursor-pointer',
+export const buttonVariants = cva(
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-[#315CF5] text-white hover:bg-[#2748c9]',
-        secondary: 'bg-[#DCEBDD] text-[#17211B] hover:bg-[#cbe0cc]',
+        default:
+          'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
+        secondary:
+          'border border-border bg-card text-foreground shadow-xs hover:bg-secondary',
         outline:
-          'border border-[#17211B]/20 bg-transparent text-[#17211B] hover:bg-[#DCEBDD]/50',
-        ghost: 'hover:bg-[#DCEBDD] text-[#17211B]',
-        destructive: 'bg-red-600 text-white hover:bg-red-700',
+          'border border-input bg-transparent text-foreground hover:bg-secondary',
+        ghost: 'text-foreground hover:bg-secondary',
+        destructive:
+          'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90',
+        link: 'h-auto px-0 text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 px-3 text-xs',
-        lg: 'h-12 px-6 text-base',
-        icon: 'h-10 w-10',
+        default: 'h-9 px-4',
+        sm: 'h-8 px-3 text-[13px]',
+        lg: 'h-11 px-5 text-[15px]',
+        icon: 'size-9',
+        'icon-sm': 'size-8',
       },
     },
     defaultVariants: {

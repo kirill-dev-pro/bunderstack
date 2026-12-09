@@ -2,7 +2,7 @@ import type { EmailDescriptor } from 'bunderstack/messaging'
 
 import { email } from 'bunderstack'
 
-import type { RelayEnv } from './env'
+import type { AppEnv } from './env'
 
 /**
  * Messaging channels. The host chooses the provider for every `email()`
@@ -10,7 +10,7 @@ import type { RelayEnv } from './env'
  * they capture to the console. Declared in their own module so jobs and
  * procedures see the exact channel names.
  */
-export const messaging = (env: RelayEnv): Channels => ({
+export const messaging = (env: AppEnv): Channels => ({
   // Transactional mail: sign-in links, password resets, digests.
   email: email({ from: env.EMAIL_FROM }),
   // Newsletters and announcements. A separate channel lets the host give it

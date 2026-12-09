@@ -3,31 +3,35 @@ import * as React from 'react'
 
 import { cn } from '~/lib/utils'
 
+/**
+ * A short label for a state. Each tone has one meaning across the app:
+ * neutral for not started, blue for in progress, amber for waiting on
+ * someone, green for done, red for a problem.
+ */
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
   {
     variants: {
-      variant: {
-        default: 'bg-[#DCEBDD] text-[#17211B]',
-        secondary: 'bg-[#17211B]/10 text-[#17211B]',
-        outline: 'border border-[#17211B]/20 text-[#17211B]',
-        accent: 'bg-[#E9A23B]/20 text-[#17211B] border border-[#E9A23B]/40',
-        primary: 'bg-[#315CF5] text-white',
+      tone: {
+        neutral: 'bg-tone-neutral text-tone-neutral-foreground',
+        blue: 'bg-tone-blue text-tone-blue-foreground',
+        amber: 'bg-tone-amber text-tone-amber-foreground',
+        green: 'bg-tone-green text-tone-green-foreground',
+        red: 'bg-tone-red text-tone-red-foreground',
+        outline: 'border border-border text-muted-foreground',
       },
     },
     defaultVariants: {
-      variant: 'default',
+      tone: 'neutral',
     },
   },
 )
 
 export interface BadgeProps
   extends
-    React.HTMLAttributes<HTMLDivElement>,
+    React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
-export function Badge({ className, variant, ...props }: BadgeProps) {
-  return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
-  )
+export function Badge({ className, tone, ...props }: BadgeProps) {
+  return <span className={cn(badgeVariants({ tone }), className)} {...props} />
 }

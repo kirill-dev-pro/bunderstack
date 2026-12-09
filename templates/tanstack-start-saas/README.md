@@ -1,6 +1,11 @@
-# BunderSaaS — Bunderstack + TanStack Start SaaS Template
+# Bunderstack SaaS template — TanStack Start
 
-BunderSaaS is a production-ready SaaS template built with **Bunderstack** and **TanStack Start**. It features 2 separate dashboards (Client Workspace and Admin Portal) with distinct TanStack Start auth contexts (`clientAuth` and `adminAuth`), owner-scoped CRUD, email/password authentication (Better Auth), real-time delivery status, file attachments, and background task processing.
+A production-ready SaaS starting point built with **Bunderstack** and
+**TanStack Start**. The example product, Handoff, tracks client projects from
+brief to handoff: a workspace for project owners (`/app`), an admin area
+(`/admin`) with its own TanStack Start auth context, owner-scoped CRUD,
+email/password sign-in (Better Auth), realtime lists, file attachments and
+background jobs.
 
 ## Quick Start
 
@@ -109,14 +114,39 @@ example to copy:
 | A signed webhook that adds tasks                                              | `taskWebhook`, `TASKS_WEBHOOK_SECRET`            | Environment           |
 | Contacts from the landing form and the sign-up box                            | `contacts.capture`, `subscribeToNews`            | Contacts, Broadcasts  |
 | Server-render timing and errors                                               | `withTelemetry` in `src/server.ts`               | Monitoring            |
+| Admin-only reads across every account: users, projects, totals                | `adminUsers`, `adminProjects`, `adminOverview`   | Users, Data           |
 
 Also:
 
-- **Dual Dashboards & Auth Contexts**:
-  - **Client Workspace (`/app/*`)**: Guarded by `clientAuth` route context for project owners.
-  - **Admin Portal (`/admin/*`)**: Guarded by `adminAuth` route context (`role: 'admin'`).
+- **Workspace and admin area**:
+  - **Workspace (`/app/*`)**: guarded by the `clientAuth` route context.
+  - **Admin (`/admin/*`)**: guarded by the `adminAuth` route context
+    (`role: 'admin'`); every admin procedure checks the role again on the
+    server.
 - **Catch-all API Routing**: Integrated via `createApiHandlers(app)` in `src/routes/api/$.tsx`.
-- **shadcn/ui Ready**: Fully configured with `components.json`, Tailwind v4, Radix primitives, Lucide icons, and `cn()` helper (`bunx shadcn@latest add <component>`).
+- **shadcn/ui Ready**: `components.json`, Tailwind v4, Radix primitives,
+  Lucide icons and `cn()`. The tokens in `src/styles.css` use shadcn's names,
+  so `bunx shadcn@latest add <component>` drops in components that already
+  match.
+
+## Design
+
+- **Name.** The product's name comes from `PUBLIC_APP_NAME` (default
+  `Handoff`). It is read at runtime, so set it on the host's environment
+  variables page; the header, page title and footer follow.
+- **Colour, type and radius** live as tokens at the top of `src/styles.css`,
+  with a dark theme that follows the system setting. Components use
+  `bg-primary`, `text-muted-foreground` and the like, never hex values, so a
+  new brand is one block of edits. Type is Geist; one word of a landing
+  headline can sit in `<em className="accent-word">` for an italic serif.
+- **Status tones.** `Badge` has five tones, each with one meaning: neutral
+  (not started), blue (in progress), amber (waiting on someone), green (done),
+  red (a problem). Project statuses map to them in `src/lib/project-status.ts`,
+  together with the labels people read; the raw column value is never shown.
+- **Honest interface.** Every badge, number and status on screen comes from
+  stored data, and every link goes somewhere. Keep it that way when you
+  extend the template: no placeholder metrics, no "live" labels on static
+  content, no links to `#`.
 
 ### Calling the webhook
 
@@ -124,5 +154,5 @@ Also:
 body='{"projectId":"project_…","title":"Deploy finished"}'
 sig="sha256=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$TASKS_WEBHOOK_SECRET" -hex | sed 's/.* //')"
 curl -X POST "$APP_URL/api/webhooks/tasks" \
-  -H 'Content-Type: application/json' -H "X-Relay-Signature: $sig" -d "$body"
+  -H 'Content-Type: application/json' -H "X-Webhook-Signature: $sig" -d "$body"
 ```

@@ -2,8 +2,12 @@ import * as React from 'react'
 
 import { cn } from '~/lib/utils'
 
-export interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {}
+export interface CheckboxProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'type'
+> {}
 
+/** A native checkbox in the primary colour: keyboard and forms for free. */
 export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, ...props }, ref) => {
     return (
@@ -11,7 +15,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
         type="checkbox"
         ref={ref}
         className={cn(
-          'h-4 w-4 cursor-pointer rounded border border-[#17211B]/30 text-[#315CF5] focus:ring-2 focus:ring-[#315CF5] disabled:cursor-not-allowed disabled:opacity-50',
+          'border-input size-4 shrink-0 cursor-pointer rounded disabled:cursor-not-allowed disabled:opacity-50',
           className,
         )}
         {...props}

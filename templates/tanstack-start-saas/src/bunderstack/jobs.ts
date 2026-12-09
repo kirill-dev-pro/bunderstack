@@ -3,7 +3,7 @@ import type { BunderstackJobsBuilder } from 'bunderstack'
 import { and, eq, lt } from 'drizzle-orm'
 import * as v from 'valibot'
 
-import type { RelayEnv } from './env'
+import type { AppEnv } from './env'
 import type { Channels } from './messaging'
 
 import * as schema from './schema'
@@ -15,7 +15,7 @@ import { addTaskToProject } from './tasks'
  * deployment blueprint — never as an application HTTP route behind a secret.
  */
 export const defineJobs = (
-  jobs: BunderstackJobsBuilder<typeof schema, RelayEnv, Channels>,
+  jobs: BunderstackJobsBuilder<typeof schema, AppEnv, Channels>,
 ) =>
   jobs.define({
     // Enqueued by the "Email me a digest" button (`requestDigest`).

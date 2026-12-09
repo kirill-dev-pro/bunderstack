@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
 
-import { AdminAppShell } from '~/components/admin-shell'
+import { AppShell } from '~/components/app-shell'
 import { requireAdminAuth } from '~/lib/admin-auth-context'
 
 export const Route = createFileRoute('/admin')({
@@ -12,8 +12,8 @@ export const Route = createFileRoute('/admin')({
 function AdminLayout() {
   const { adminAuth } = Route.useRouteContext()
   return (
-    <AdminAppShell user={adminAuth.user}>
+    <AppShell user={adminAuth.user}>
       <Outlet />
-    </AdminAppShell>
+    </AppShell>
   )
 }

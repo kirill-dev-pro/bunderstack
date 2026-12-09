@@ -1,53 +1,211 @@
 @import 'tailwindcss';
 
-@layer base {
-  :root {
-    --ink: #17211b;
-    --parchment: #f6f3e9;
-    --mint-sheet: #dcebdd;
-    --signal-blue: #315cf5;
-    --amber-pin: #e9a23b;
-    --paper-white: #fffdf7;
-    --radius: 10px;
+/*
+ * Design tokens. Every colour in the app comes from here, so re-theming a
+ * project means editing this block, not hunting hex values in components.
+ * The names follow shadcn/ui, so `bunx shadcn@latest add <component>` drops
+ * in components that already match.
+ */
+:root {
+  --background: #f6f7f9;
+  --foreground: #0e1116;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #315cf5;
+  --primary-foreground: #ffffff;
+  --secondary: #eceef2;
+  --secondary-foreground: var(--foreground);
+  --muted: #eceef2;
+  --muted-foreground: #5b6270;
+  --accent: #e9edfe;
+  --accent-foreground: #1f3fbf;
+  --destructive: #c4321f;
+  --destructive-foreground: #ffffff;
+  --border: #e1e4ea;
+  --input: #d5d9e1;
+  --ring: #315cf5;
+  --radius: 0.625rem;
 
-    --background: var(--parchment);
-    --foreground: var(--ink);
-    --card: var(--paper-white);
-    --card-foreground: var(--ink);
-    --primary: var(--signal-blue);
+  /* Status tones: one meaning each, used by badges and the status steps. */
+  --tone-neutral: #eceef2;
+  --tone-neutral-foreground: #3f4652;
+  --tone-blue: #e6ecff;
+  --tone-blue-foreground: #2443c4;
+  --tone-amber: #fdf0d8;
+  --tone-amber-foreground: #855300;
+  --tone-green: #e1f3e6;
+  --tone-green-foreground: #1b6a37;
+  --tone-red: #fde8e6;
+  --tone-red-foreground: #a8281a;
+
+  /* The landing page's brand surface. */
+  --brand: #315cf5;
+  --brand-foreground: #ffffff;
+  --brand-muted: rgb(255 255 255 / 0.72);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0d11;
+    --foreground: #eceef2;
+    --card: #13161b;
+    --popover: #13161b;
+    --primary: #5b7cff;
     --primary-foreground: #ffffff;
-    --muted: var(--mint-sheet);
-    --muted-foreground: #4a5d51;
-    --accent: var(--mint-sheet);
-    --accent-foreground: var(--ink);
-    --border: #d4decb;
-    --input: #d4decb;
-    --ring: var(--signal-blue);
+    --secondary: #1d2128;
+    --muted: #1d2128;
+    --muted-foreground: #9aa1ad;
+    --accent: #1b2547;
+    --accent-foreground: #b9c8ff;
+    --destructive: #f0604d;
+    --border: #252a32;
+    --input: #333944;
+    --ring: #5b7cff;
+
+    --tone-neutral: #1f242b;
+    --tone-neutral-foreground: #c3c8d1;
+    --tone-blue: #1b2547;
+    --tone-blue-foreground: #b3c3ff;
+    --tone-amber: #33260d;
+    --tone-amber-foreground: #f3c46c;
+    --tone-green: #13301d;
+    --tone-green-foreground: #7fd69b;
+    --tone-red: #3a1612;
+    --tone-red-foreground: #f59a8d;
+
+    --brand: #2a4fd6;
+
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-tone-neutral: var(--tone-neutral);
+  --color-tone-neutral-foreground: var(--tone-neutral-foreground);
+  --color-tone-blue: var(--tone-blue);
+  --color-tone-blue-foreground: var(--tone-blue-foreground);
+  --color-tone-amber: var(--tone-amber);
+  --color-tone-amber-foreground: var(--tone-amber-foreground);
+  --color-tone-green: var(--tone-green);
+  --color-tone-green-foreground: var(--tone-green-foreground);
+  --color-tone-red: var(--tone-red);
+  --color-tone-red-foreground: var(--tone-red-foreground);
+
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-muted: var(--brand-muted);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+  /* One emotional word per headline, set in <em>. Supports Cyrillic. */
+  --font-accent: 'Noto Serif Display', Georgia, serif;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family:
-      'DM Sans',
-      system-ui,
-      -apple-system,
-      sans-serif;
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
     margin: 0;
     min-height: 100vh;
   }
 
   h1,
   h2,
-  h3,
-  h4,
-  .font-display {
-    font-family: 'Newsreader', Georgia, serif;
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
   }
 
-  code,
-  pre,
-  .font-mono {
-    font-family: 'IBM Plex Mono', monospace;
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'] {
+    accent-color: var(--primary);
+  }
+}
+
+/* The emphasised word in a headline: <h1>From brief to <em>handoff</em></h1>. */
+@utility accent-word {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Landing motion: one curve, short, and only when the person allows it. */
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.9s var(--ease-out-soft) both;
+  }
+  .rise-late {
+    animation: rise 1.1s var(--ease-out-soft) 0.15s both;
+  }
+
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

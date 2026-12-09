@@ -1,8 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowRight } from 'lucide-react'
 import * as React from 'react'
 
-import { DeliveryRail } from '~/components/delivery-rail'
-import { Button } from '~/components/ui/button'
+import { ProjectStatusSteps } from '~/components/project-status'
+import { Badge } from '~/components/ui/badge'
+import { Checkbox } from '~/components/ui/checkbox'
+import { cn } from '~/lib/utils'
 
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>): { subscribed?: true } =>
@@ -12,6 +15,260 @@ export const Route = createFileRoute('/')({
   component: LandingPage,
 })
 
+function LandingPage() {
+  const { user, appName } = Route.useRouteContext()
+  const { subscribed } = Route.useSearch()
+
+  return (
+    <>
+      <SiteHeader appName={appName} signedIn={Boolean(user)} />
+      <main>
+        <section className="bg-brand text-brand-foreground pt-28 sm:pt-36">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h1 className="rise max-w-[11ch] text-[clamp(48px,8.4vw,128px)] leading-[0.95] font-semibold tracking-[-0.045em]">
+              Client work, from brief to{' '}
+              <em className="accent-word">handoff</em>
+            </h1>
+            <div className="rise mt-8 flex flex-col gap-8 sm:mt-10 md:flex-row md:items-end md:justify-between">
+              <p className="text-brand-muted max-w-md text-lg leading-relaxed sm:text-xl">
+                One place for each client project: where it stands, what is left
+                to do, and the files that go with it.
+              </p>
+              <PrimaryCta signedIn={Boolean(user)} />
+            </div>
+          </div>
+          {/* The product itself, built from the app's own components. */}
+          <div className="rise-late relative z-10 mx-auto -mb-24 max-w-6xl px-4 pt-14 sm:-mb-36 sm:px-6 sm:pt-16">
+            <ProductPreview />
+          </div>
+        </section>
+
+        <section className="pt-44 pb-24 sm:pt-64 sm:pb-32">
+          <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 md:grid-cols-3 md:gap-10">
+            {FEATURES.map((feature) => (
+              <div key={feature.title} className="reveal space-y-3">
+                <h2 className="text-2xl leading-tight font-semibold tracking-tight">
+                  {feature.title}
+                </h2>
+                <p className="text-muted-foreground leading-relaxed">
+                  {feature.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-brand text-brand-foreground overflow-hidden">
+          <div className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-32">
+            <h2 className="max-w-[14ch] text-[clamp(40px,6.4vw,96px)] leading-[0.98] font-semibold tracking-[-0.04em]">
+              Start with your next <em className="accent-word">client</em>
+            </h2>
+            <div className="mt-10">
+              <PrimaryCta signedIn={Boolean(user)} />
+            </div>
+
+            <div className="mt-24 flex flex-col gap-10 sm:mt-32 md:flex-row md:items-end md:justify-between">
+              <NewsletterForm subscribed={subscribed === true} />
+              <nav
+                aria-label="Footer"
+                className="text-brand-muted flex gap-6 text-sm"
+              >
+                {user ? (
+                  <Link to="/app" className="hover:text-brand-foreground">
+                    Workspace
+                  </Link>
+                ) : (
+                  <>
+                    <Link to="/login" className="hover:text-brand-foreground">
+                      Sign in
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="hover:text-brand-foreground"
+                    >
+                      Create an account
+                    </Link>
+                  </>
+                )}
+              </nav>
+            </div>
+          </div>
+          <footer className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
+            <p className="text-brand-muted text-sm">
+              © {new Date().getFullYear()} {appName}
+            </p>
+            <p
+              aria-hidden
+              className="mt-6 text-[clamp(96px,24vw,360px)] leading-[0.74] font-semibold tracking-[-0.06em] whitespace-nowrap select-none"
+              style={{ marginBottom: '-0.06em' }}
+            >
+              {appName}
+            </p>
+          </footer>
+        </section>
+      </main>
+    </>
+  )
+}
+
+const FEATURES = [
+  {
+    title: 'One status everyone reads the same way',
+    body: 'Brief, in production, client review, ready to send. Move a project along with one click, and the list shows where everything stands.',
+  },
+  {
+    title: 'Tasks arrive on their own',
+    body: 'Type them in, email them to the project’s own address, or let another tool add them through a signed webhook.',
+  },
+  {
+    title: 'Files stay private',
+    body: 'Attachments sit in private storage that only the project’s owner can open. Ask for a digest and the open tasks come to your inbox.',
+  },
+]
+
+function SiteHeader({
+  appName,
+  signedIn,
+}: {
+  appName: string
+  signedIn: boolean
+}) {
+  const [scrolled, setScrolled] = React.useState(false)
+
+  React.useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+
+  return (
+    <header
+      data-scrolled={scrolled || undefined}
+      className={cn(
+        'text-brand-foreground fixed inset-x-0 top-0 z-30 transition-[background-color,color,box-shadow] duration-300',
+        'data-[scrolled]:bg-background/90 data-[scrolled]:text-foreground data-[scrolled]:shadow-[0_1px_0_var(--border)] data-[scrolled]:backdrop-blur',
+      )}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Link to="/" className="text-lg font-semibold tracking-tight">
+          {appName}
+        </Link>
+        <nav className="flex items-center gap-1 text-sm font-medium sm:gap-2">
+          {signedIn ? (
+            <HeaderButton to="/app" solid>
+              Open workspace
+            </HeaderButton>
+          ) : (
+            <>
+              <HeaderButton to="/login">Sign in</HeaderButton>
+              <HeaderButton to="/register" solid>
+                Create account
+              </HeaderButton>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  )
+}
+
+function HeaderButton({
+  to,
+  solid,
+  children,
+}: {
+  to: '/app' | '/login' | '/register'
+  solid?: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        'rounded-full px-4 py-2 transition-colors',
+        solid
+          ? 'bg-brand-foreground text-brand in-data-[scrolled]:bg-primary in-data-[scrolled]:text-primary-foreground'
+          : 'hover:bg-brand-foreground/10 in-data-[scrolled]:hover:bg-secondary',
+      )}
+    >
+      {children}
+    </Link>
+  )
+}
+
+function PrimaryCta({ signedIn }: { signedIn: boolean }) {
+  return (
+    <Link
+      to={signedIn ? '/app' : '/register'}
+      className="group bg-brand-foreground text-brand ease-out-soft inline-flex h-14 shrink-0 items-center gap-3 self-start rounded-full ps-7 pe-6 text-base font-semibold transition-transform duration-300 hover:scale-[1.02]"
+    >
+      {signedIn ? 'Open your workspace' : 'Create a workspace'}
+      <ArrowRight className="ease-out-soft size-5 transition-transform duration-300 group-hover:translate-x-1" />
+    </Link>
+  )
+}
+
+const PREVIEW_TASKS = [
+  { title: 'Collect the brand assets', done: true },
+  { title: 'Draft the home page', done: false, doing: true },
+  { title: 'Write the case study copy', done: false },
+  { title: 'Send the review link to Northwind', done: false },
+]
+
+/**
+ * A still of the project page, drawn with the same components the app uses,
+ * so it changes when the design system does. Nothing in it is interactive.
+ */
+function ProductPreview() {
+  return (
+    <div
+      aria-hidden
+      inert
+      className="border-border bg-background text-foreground overflow-hidden rounded-2xl border shadow-[0_40px_120px_-40px_rgb(8_20_80/0.55)]"
+    >
+      <div className="space-y-6 p-5 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-3">
+              <p className="text-xl font-semibold tracking-tight">
+                Website refresh
+              </p>
+              <Badge tone="blue">In production</Badge>
+            </div>
+            <p className="text-muted-foreground text-sm">
+              Northwind · Due in 14 days
+            </p>
+          </div>
+        </div>
+        <ProjectStatusSteps status="production" />
+        <div className="border-border bg-card rounded-xl border p-4 sm:p-5">
+          <div className="mb-2 flex items-baseline justify-between">
+            <p className="text-[15px] font-semibold">Tasks</p>
+            <p className="text-muted-foreground text-xs">1 of 4 done</p>
+          </div>
+          <ul>
+            {PREVIEW_TASKS.map((task) => (
+              <li key={task.title} className="flex items-center gap-3 py-2">
+                <Checkbox checked={task.done} readOnly tabIndex={-1} />
+                <span
+                  className={cn(
+                    'flex-1 text-sm',
+                    task.done && 'text-muted-foreground line-through',
+                  )}
+                >
+                  {task.title}
+                </span>
+                {task.doing ? <Badge tone="blue">In progress</Badge> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /**
  * A plain HTML form: it works before the page hydrates, and Bunderstack's
  * capture endpoint answers it with a redirect back here. The hidden `website`
@@ -19,110 +276,46 @@ export const Route = createFileRoute('/')({
  */
 function NewsletterForm({ subscribed }: { subscribed: boolean }) {
   if (subscribed) {
-    return <p className="text-sm">Thanks, you are on the list.</p>
+    return (
+      <p className="text-brand-foreground" role="status">
+        Thanks, you are on the list.
+      </p>
+    )
   }
   return (
     <form
       method="post"
       action="/api/_bunderstack/contacts"
-      className="flex flex-wrap items-center gap-2"
+      className="w-full max-w-md space-y-3"
     >
-      <input
-        type="email"
-        name="email"
-        required
-        placeholder="you@company.com"
-        aria-label="Email address"
-        className="h-9 rounded-md border border-[#17211B]/20 bg-[#FFFDF7] px-3 text-sm"
-      />
-      <input
-        type="text"
-        name="website"
-        tabIndex={-1}
-        autoComplete="off"
-        aria-hidden="true"
-        className="hidden"
-      />
-      <input type="hidden" name="redirect" value="/?subscribed=1" />
-      <Button type="submit" size="sm" variant="outline">
-        Get product news
-      </Button>
+      <label htmlFor="news-email" className="text-brand-muted block text-sm">
+        Product news, a few times a year
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="news-email"
+          type="email"
+          name="email"
+          required
+          placeholder="you@company.com"
+          className="bg-brand-foreground/12 text-brand-foreground placeholder:text-brand-foreground/55 focus-visible:bg-brand-foreground/18 focus-visible:outline-brand-foreground h-11 min-w-0 flex-1 rounded-full px-5 text-sm outline-none focus-visible:outline-2"
+        />
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          className="hidden"
+        />
+        <input type="hidden" name="redirect" value="/?subscribed=1" />
+        <button
+          type="submit"
+          className="bg-brand-foreground text-brand h-11 shrink-0 cursor-pointer rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90"
+        >
+          Subscribe
+        </button>
+      </div>
     </form>
-  )
-}
-
-function LandingPage() {
-  const { subscribed } = Route.useSearch()
-  return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#F6F3E9] p-6 text-[#17211B] md:p-12">
-      {/* Header / Nav */}
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between border-b border-[#17211B]/10 py-4">
-        <div className="flex items-center space-x-8">
-          <span className="font-display text-2xl font-bold tracking-tight">
-            BunderSaaS
-          </span>
-          <nav className="hidden space-x-6 text-sm font-medium text-[#17211B]/80 sm:flex">
-            <span>Product</span>
-            <span>Client Workspace</span>
-            <span>Admin Portal</span>
-          </nav>
-        </div>
-        <div className="flex items-center space-x-4">
-          <Button variant="ghost" asChild>
-            <Link to="/login">Sign in</Link>
-          </Button>
-          <Button variant="default" asChild>
-            <Link to="/register">Start a workspace</Link>
-          </Button>
-        </div>
-      </header>
-
-      {/* Main Hero Section */}
-      <main className="mx-auto my-12 grid w-full max-w-6xl grid-cols-1 items-center gap-12 md:grid-cols-12">
-        <div className="space-y-6 md:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-[#DCEBDD] px-3 py-1 font-mono text-xs tracking-wider text-[#17211B] uppercase">
-            BunderSaaS Template for TanStack Start
-          </span>
-          <h1 className="font-display text-5xl leading-[1.1] font-bold tracking-tight md:text-6xl">
-            Deliver the work, not the status meeting.
-          </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-[#17211B]/80">
-            BunderSaaS pairs client workspaces and admin portals with live
-            delivery rails, owner-scoped CRUD, and background queue workers on
-            Bunderstack.
-          </p>
-          <div className="flex flex-wrap gap-4 pt-2">
-            <Button size="lg" variant="default" asChild>
-              <Link to="/register">Start a workspace</Link>
-            </Button>
-            <Button size="lg" variant="outline" asChild>
-              <Link to="/login">Sign in to workspace</Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Live Delivery Rail Demonstration */}
-        <div className="rounded-[10px] border border-[#17211B]/10 bg-[#FFFDF7] p-6 shadow-sm md:col-span-5">
-          <DeliveryRail />
-        </div>
-      </main>
-
-      <section className="mx-auto w-full max-w-6xl border-t border-[#17211B]/10 py-6">
-        <NewsletterForm subscribed={subscribed === true} />
-      </section>
-
-      {/* Footer */}
-      <footer className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between border-t border-[#17211B]/10 py-6 text-xs text-[#17211B]/60 sm:flex-row">
-        <p>
-          © {new Date().getFullYear()} BunderSaaS. Built on Bunderstack +
-          TanStack Start.
-        </p>
-        <div className="mt-2 flex space-x-4 sm:mt-0">
-          <span>Documentation</span>
-          <span>Privacy</span>
-          <span>Terms</span>
-        </div>
-      </footer>
-    </div>
   )
 }

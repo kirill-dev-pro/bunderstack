@@ -14,3 +14,19 @@ export const fetchUser = createServerFn({ method: 'GET' }).handler(
     return await getSessionUser(app, request)
   },
 )
+
+const fetchAppName = createServerFn({ method: 'GET' }).handler(
+  () => app.env.PUBLIC_APP_NAME,
+)
+
+let appName: string | undefined
+
+/**
+ * The product's name, from `PUBLIC_APP_NAME`. It is read at runtime, so the
+ * host's environment variables rename the app without a rebuild. It never
+ * changes while the process runs, so it is fetched once.
+ */
+export async function loadAppName() {
+  appName ??= await fetchAppName()
+  return appName
+}

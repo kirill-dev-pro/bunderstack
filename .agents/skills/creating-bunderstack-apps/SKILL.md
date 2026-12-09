@@ -9,7 +9,11 @@ description: Use when working in a repository that depends on bunderstack - star
 
 1. Inspect the product brief and target runtime.
 2. Choose the layout from the table below.
-3. For a full TanStack Start SaaS, copy `templates/tanstack-start-saas/`.
+3. For a full TanStack Start SaaS, copy `templates/tanstack-start-saas/`, then
+   make it the product: set `PUBLIC_APP_NAME`, edit the tokens at the top of
+   `src/styles.css`, and replace the example copy (Handoff, client projects)
+   wherever it does not fit. Every badge, number and status on screen must
+   come from stored data.
 4. Configure schema, access, auth, env, storage, jobs, realtime, and the oRPC API graph.
 5. Mount the single `app.handler` integration.
 6. Add committed migrations and a deployment blueprint before production.

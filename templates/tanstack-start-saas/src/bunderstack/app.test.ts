@@ -4,13 +4,13 @@ import { createHmac } from 'node:crypto'
 import { backend } from './backend'
 import * as schema from './schema'
 
-type BunderSaaSApp = Awaited<ReturnType<typeof backend.start>>
-type BunderSaaSTest = Awaited<ReturnType<typeof backend.test>>
+type AppInstance = Awaited<ReturnType<typeof backend.start>>
+type TestHarness = Awaited<ReturnType<typeof backend.test>>
 
 const createTestApp = () => backend.test({ database: { schema: 'push' } })
 
 async function seedUser(
-  app: BunderSaaSApp,
+  app: AppInstance,
   id: string,
   role: 'user' | 'admin' = 'user',
 ) {
@@ -33,7 +33,7 @@ async function seedUser(
  * the request, so two identities can act in the same test without collision.
  */
 function signIn(
-  testApp: BunderSaaSTest,
+  testApp: TestHarness,
   id: string,
   role: 'user' | 'admin' = 'user',
 ) {
@@ -146,18 +146,18 @@ test('refuses a cross-owner project read', async () => {
 
 const WEBHOOK_SECRET = 'test-webhook-secret-0123456789'
 
-async function seedProject(app: BunderSaaSApp) {
+async function seedProject(app: AppInstance) {
   await seedUser(app, 'user_alice')
   await app.db
     .insert(schema.projects)
     .values({ id: 'project_a', ownerId: 'user_alice', name: 'Alice launch' })
 }
 
-const tasksOf = (app: BunderSaaSApp) => app.db.select().from(schema.tasks).all()
+const tasksOf = (app: AppInstance) => app.db.select().from(schema.tasks).all()
 
 function webhook(body: string, signature?: string) {
   const headers = new Headers({ 'Content-Type': 'application/json' })
-  if (signature) headers.set('X-Relay-Signature', signature)
+  if (signature) headers.set('X-Webhook-Signature', signature)
   return new Request('http://bunderstack.test/api/webhooks/tasks', {
     method: 'POST',
     headers,
@@ -262,4 +262,138 @@ test("will not attach another user's file", async () => {
   )
   expect(response.status).toBe(404)
   expect(await app.db.select().from(schema.attachments).all()).toEqual([])
+})
+
+function jsonRequest(path: string, headers: HeadersInit, body?: unknown) {
+  const merged = new Headers(headers)
+  if (body !== undefined) merged.set('Content-Type', 'application/json')
+  return new Request(`http://bunderstack.test${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: merged,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+test('reopens a done task and clears when it was completed', async () => {
+  await using t = await createTestApp()
+  const { app } = t
+
+  await seedUser(app, 'user_alice')
+  await app.db
+    .insert(schema.projects)
+    .values({ id: 'project_a', ownerId: 'user_alice', name: 'Alice launch' })
+  await app.db.insert(schema.tasks).values({
+    id: 'task_a',
+    projectId: 'project_a',
+    ownerId: 'user_alice',
+    title: 'Ship it',
+    status: 'done',
+    completedAt: new Date(),
+  })
+
+  const alice = signIn(t, 'user_alice')
+  const response = await app.handler(
+    jsonRequest('/api/tasks/task_a/reopen', alice.headers, {}),
+  )
+  expect(response.status).toBe(200)
+  const task = (await response.json()) as {
+    status: string
+    completedAt: unknown
+  }
+  expect(task.status).toBe('todo')
+  expect(task.completedAt).toBeNull()
+})
+
+test('does not reopen another owner’s task', async () => {
+  await using t = await createTestApp()
+  const { app } = t
+
+  await seedUser(app, 'user_alice')
+  await seedUser(app, 'user_bob')
+  await app.db
+    .insert(schema.projects)
+    .values({ id: 'project_b', ownerId: 'user_bob', name: 'Bob rebrand' })
+  await app.db.insert(schema.tasks).values({
+    id: 'task_b',
+    projectId: 'project_b',
+    ownerId: 'user_bob',
+    title: 'Bob’s task',
+    status: 'done',
+  })
+
+  const alice = signIn(t, 'user_alice')
+  const response = await app.handler(
+    jsonRequest('/api/tasks/task_b/reopen', alice.headers, {}),
+  )
+  expect(response.status).toBe(404)
+})
+
+test('admin lists cover every account and refuse everyone else', async () => {
+  await using t = await createTestApp()
+  const { app } = t
+
+  await seedUser(app, 'user_admin', 'admin')
+  await seedUser(app, 'user_alice')
+  await seedUser(app, 'user_bob')
+  await app.db.insert(schema.projects).values([
+    { id: 'project_a', ownerId: 'user_alice', name: 'Alice launch' },
+    { id: 'project_b', ownerId: 'user_bob', name: 'Bob rebrand' },
+  ])
+
+  const alice = signIn(t, 'user_alice')
+  for (const path of ['/api/admin/users', '/api/admin/projects']) {
+    const refused = await app.handler(jsonRequest(path, alice.headers))
+    expect(refused.status).toBe(403)
+  }
+
+  const admin = signIn(t, 'user_admin', 'admin')
+  const users = (await (
+    await app.handler(jsonRequest('/api/admin/users', admin.headers))
+  ).json()) as { id: string; projects: number }[]
+  expect(users.map((user) => [user.id, user.projects]).sort()).toEqual([
+    ['user_admin', 0],
+    ['user_alice', 1],
+    ['user_bob', 1],
+  ])
+
+  const projects = (await (
+    await app.handler(jsonRequest('/api/admin/projects', admin.headers))
+  ).json()) as { id: string; ownerEmail: string }[]
+  expect(
+    projects.map((project) => [project.id, project.ownerEmail]).sort(),
+  ).toEqual([
+    ['project_a', 'user_alice@bunderstack.test'],
+    ['project_b', 'user_bob@bunderstack.test'],
+  ])
+})
+
+test('counts tasks in progress as open on the admin overview', async () => {
+  await using t = await createTestApp()
+  const { app } = t
+
+  await seedUser(app, 'user_admin', 'admin')
+  await app.db
+    .insert(schema.projects)
+    .values({ id: 'project_a', ownerId: 'user_admin', name: 'Launch' })
+  await app.db.insert(schema.tasks).values([
+    { projectId: 'project_a', ownerId: 'user_admin', title: 'To do' },
+    {
+      projectId: 'project_a',
+      ownerId: 'user_admin',
+      title: 'Doing',
+      status: 'doing',
+    },
+    {
+      projectId: 'project_a',
+      ownerId: 'user_admin',
+      title: 'Done',
+      status: 'done',
+    },
+  ])
+
+  const admin = signIn(t, 'user_admin', 'admin')
+  const overview = (await (
+    await app.handler(jsonRequest('/api/admin/overview', admin.headers))
+  ).json()) as { openTasks: number }
+  expect(overview.openTasks).toBe(2)
 })

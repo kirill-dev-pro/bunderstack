@@ -132,6 +132,16 @@ api:
       effect: read
       method: GET
       path: /api/admin/overview
+    - handle: adminProjects
+      operationId: adminProjects
+      effect: read
+      method: GET
+      path: /api/admin/projects
+    - handle: adminUsers
+      operationId: adminUsers
+      effect: read
+      method: GET
+      path: /api/admin/users
     - handle: attachFile
       operationId: attachFile
       effect: mutation
@@ -157,6 +167,11 @@ api:
       effect: mutation
       method: POST
       path: /api/attachments/{attachmentId}/remove
+    - handle: reopenTask
+      operationId: reopenTask
+      effect: mutation
+      method: POST
+      path: /api/tasks/{taskId}/reopen
     - handle: requestDigest
       operationId: requestDigest
       effect: mutation

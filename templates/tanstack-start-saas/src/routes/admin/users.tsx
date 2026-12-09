@@ -1,67 +1,95 @@
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import * as React from 'react'
 
+import { Cell, DataTable } from '~/components/data-table'
+import { FormError } from '~/components/form-error'
+import { PageHeader } from '~/components/page-header'
 import { Badge } from '~/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import { formatDate, initials } from '~/lib/format'
 
 export const Route = createFileRoute('/admin/users')({
   component: AdminUsersPage,
 })
 
 function AdminUsersPage() {
-  const { adminAuth } = Route.useRouteContext()
+  const { api, adminAuth } = Route.useRouteContext()
+  const users = useQuery(api.adminUsers.queryOptions({ input: {} }))
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-[#FFFDF7]">
-          User Management & Roles
-        </h1>
-        <p className="mt-1 text-sm text-[#FFFDF7]/70">
-          Manage system users and RBAC access permissions
-        </p>
-      </div>
-
-      <Card className="border-[#FFFDF7]/15 bg-[#0F1713] text-[#FFFDF7]">
-        <CardHeader>
-          <CardTitle className="text-lg font-bold text-[#FFFDF7]">
-            Active User Directory
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-sm">
-              <thead>
-                <tr className="border-b border-[#FFFDF7]/15 text-xs text-[#FFFDF7]/60 uppercase">
-                  <th className="pb-3">User</th>
-                  <th className="pb-3">Email</th>
-                  <th className="pb-3">Role</th>
-                  <th className="pb-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#FFFDF7]/10">
-                <tr>
-                  <td className="py-3 font-sans font-medium">
-                    {adminAuth.user.name || 'Admin User'}
-                  </td>
-                  <td className="py-3 text-[#FFFDF7]/70">
-                    {adminAuth.user.email}
-                  </td>
-                  <td className="py-3">
-                    <Badge
-                      variant="accent"
-                      className="font-mono text-xs uppercase"
-                    >
-                      {adminAuth.user.role || 'admin'}
-                    </Badge>
-                  </td>
-                  <td className="py-3 text-[#DCEBDD]">ACTIVE</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <PageHeader
+        title="Users"
+        description={
+          users.data
+            ? `${users.data.length} ${users.data.length === 1 ? 'account' : 'accounts'}, newest first.`
+            : 'Everyone with an account.'
+        }
+      />
+      <FormError message={users.error?.message} />
+      {users.isPending ? (
+        <div
+          aria-busy
+          className="border-border bg-card h-48 animate-pulse rounded-xl border"
+        />
+      ) : (
+        <DataTable
+          columns={[
+            { label: 'Name' },
+            { label: 'Role' },
+            { label: 'Email' },
+            { label: 'Projects', className: 'text-right' },
+            { label: 'Joined', className: 'text-right' },
+          ]}
+        >
+          {(users.data ?? []).map((user) => (
+            <tr key={user.id}>
+              <Cell>
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="bg-secondary text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                  >
+                    {initials(user.name, user.email)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">
+                      {user.name}
+                      {user.id === adminAuth.user.id ? (
+                        <span className="text-muted-foreground font-normal">
+                          {' '}
+                          (you)
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      {user.email}
+                    </p>
+                  </div>
+                </div>
+              </Cell>
+              <Cell>
+                {user.role === 'admin' ? (
+                  <Badge tone="blue">Admin</Badge>
+                ) : (
+                  <Badge tone="neutral">Member</Badge>
+                )}
+              </Cell>
+              <Cell>
+                {user.emailVerified ? (
+                  <span className="text-muted-foreground">Confirmed</span>
+                ) : (
+                  <Badge tone="amber">Not confirmed</Badge>
+                )}
+              </Cell>
+              <Cell className="text-right tabular-nums">{user.projects}</Cell>
+              <Cell className="text-muted-foreground text-right">
+                {formatDate(user.createdAt)}
+              </Cell>
+            </tr>
+          ))}
+        </DataTable>
+      )}
+    </>
   )
 }

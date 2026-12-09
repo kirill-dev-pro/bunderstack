@@ -1,9 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import * as React from 'react'
 
-import type { Project } from '~/api'
-
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import { Cell, DataTable } from '~/components/data-table'
+import { EmptyState } from '~/components/empty-state'
+import { FormError } from '~/components/form-error'
+import { PageHeader } from '~/components/page-header'
+import { ProjectStatusBadge } from '~/components/project-status'
+import { describeDue, formatDate } from '~/lib/format'
+import { cn } from '~/lib/utils'
 
 export const Route = createFileRoute('/admin/projects')({
   component: AdminProjectsPage,
@@ -11,77 +16,70 @@ export const Route = createFileRoute('/admin/projects')({
 
 function AdminProjectsPage() {
   const { api } = Route.useRouteContext()
-  const [projects, setProjects] = React.useState<Project[]>([])
-  const [loading, setLoading] = React.useState(true)
-
-  React.useEffect(() => {
-    let active = true
-    api.projects.list
-      .call({ limit: 100 })
-      .then((res) => {
-        if (active) {
-          setProjects(res.items || [])
-          setLoading(false)
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [api])
+  const projects = useQuery(api.adminProjects.queryOptions({ input: {} }))
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-[#FFFDF7]">
-          Platform Projects Oversight
-        </h1>
-        <p className="mt-1 text-sm text-[#FFFDF7]/70">
-          Global view of all client workspace projects
-        </p>
-      </div>
-
-      <Card className="border-[#FFFDF7]/15 bg-[#0F1713] text-[#FFFDF7]">
-        <CardHeader>
-          <CardTitle className="text-lg font-bold text-[#FFFDF7]">
-            All Registered Projects ({projects.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-sm text-[#FFFDF7]/60">
-              Loading platform projects...
-            </p>
-          ) : projects.length === 0 ? (
-            <p className="text-sm text-[#FFFDF7]/60">
-              No projects created yet across the platform.
-            </p>
-          ) : (
-            <div className="space-y-3 font-mono text-sm">
-              {projects.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between rounded-[8px] border border-[#FFFDF7]/10 bg-[#17211B] p-3"
+    <>
+      <PageHeader
+        title="All projects"
+        description="Projects from every account, newest first."
+      />
+      <FormError message={projects.error?.message} />
+      {projects.isPending ? (
+        <div
+          aria-busy
+          className="border-border bg-card h-48 animate-pulse rounded-xl border"
+        />
+      ) : !projects.data || projects.data.length === 0 ? (
+        <EmptyState
+          title="No projects yet"
+          description="Projects appear here as soon as anyone creates one."
+        />
+      ) : (
+        <DataTable
+          columns={[
+            { label: 'Project' },
+            { label: 'Owner' },
+            { label: 'Status' },
+            { label: 'Due' },
+            { label: 'Created', className: 'text-right' },
+          ]}
+        >
+          {projects.data.map((project) => {
+            const due = describeDue(project.dueAt)
+            return (
+              <tr key={project.id}>
+                <Cell>
+                  <p className="font-medium">{project.name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {project.clientName || 'No client'}
+                  </p>
+                </Cell>
+                <Cell>
+                  <p>{project.ownerName ?? 'Deleted account'}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {project.ownerEmail}
+                  </p>
+                </Cell>
+                <Cell>
+                  <ProjectStatusBadge status={project.status} />
+                </Cell>
+                <Cell
+                  className={cn(
+                    'text-muted-foreground',
+                    due.overdue && 'text-tone-red-foreground',
+                  )}
                 >
-                  <div>
-                    <p className="font-sans font-semibold text-[#FFFDF7]">
-                      {p.name}
-                    </p>
-                    <p className="text-xs text-[#FFFDF7]/60">
-                      Owner ID: {p.ownerId || 'N/A'}
-                    </p>
-                  </div>
-                  <span className="text-xs text-[#DCEBDD] uppercase">
-                    {p.status || 'ACTIVE'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                  {due.text}
+                </Cell>
+                <Cell className="text-muted-foreground text-right">
+                  {formatDate(project.createdAt)}
+                </Cell>
+              </tr>
+            )
+          })}
+        </DataTable>
+      )}
+    </>
   )
 }

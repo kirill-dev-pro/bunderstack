@@ -24,13 +24,14 @@ export function ManagedSignIn({ callbackURL }: { callbackURL: string }) {
 
   if (providers.length === 0) return null
   return (
-    <div className="mb-4 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {providers.map((provider) => (
         <Button
           key={provider.id}
           type="button"
           variant="secondary"
-          className="h-10 w-full font-medium"
+          size="lg"
+          className="w-full"
           onClick={() =>
             void authClient.signIn.managed({
               provider: provider.id,
@@ -41,7 +42,9 @@ export function ManagedSignIn({ callbackURL }: { callbackURL: string }) {
           Continue with {provider.label}
         </Button>
       ))}
-      <p className="text-center text-xs text-[#17211B]/50">or with email</p>
+      <p className="text-muted-foreground my-2 text-center text-xs">
+        or with email
+      </p>
     </div>
   )
 }

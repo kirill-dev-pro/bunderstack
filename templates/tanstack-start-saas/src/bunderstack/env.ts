@@ -19,7 +19,7 @@ export const envSchema = {
     TASKS_WEBHOOK_SECRET: v.optional(v.pipe(v.string(), v.minLength(16))),
   },
   client: {
-    PUBLIC_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Relay'),
+    PUBLIC_APP_NAME: v.optional(v.pipe(v.string(), v.minLength(1)), 'Handoff'),
   },
 }
 
@@ -27,4 +27,4 @@ export const envSchema = {
  * The validated env as jobs and procedures receive it. Builders
  * declared in their own modules need this to match the entry's inference.
  */
-export type RelayEnv = ValidatedEnv<typeof envSchema>
+export type AppEnv = ValidatedEnv<typeof envSchema>
