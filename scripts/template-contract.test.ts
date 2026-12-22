@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import templatePackage from '../templates/tanstack-start-saas/package.json'
@@ -51,6 +51,20 @@ test('SaaS template separates declaration from runtime startup', () => {
   expect(runtime).toContain('backend.start(')
 })
 
+test('SaaS template installs what it needs outside the workspace', () => {
+  // Inside it the root's packages hide a missing one.
+  const { peerDependencies } = JSON.parse(
+    readFileSync(
+      join(root, '../../packages/bunderstack/package.json'),
+      'utf-8',
+    ),
+  )
+  expect(templatePackage.dependencies['@orpc/tanstack-query']).toBe(
+    peerDependencies['@orpc/tanstack-query'],
+  )
+  expect(templatePackage.devDependencies).toHaveProperty('@types/bun')
+})
+
 test('SaaS template README documents setup commands', () => {
   const readme = readFileSync(join(root, 'README.md'), 'utf-8')
   expect(readme).toContain('bun install')
@@ -61,21 +75,34 @@ test('SaaS template README documents setup commands', () => {
 
 test('SaaS template ships editable style defaults and staged commit checks', () => {
   expect(templatePackage.scripts).toMatchObject({
-    check: 'uncheck',
-    fix: 'uncheck --fix',
-    prepare: 'uncheck prepare --pre-commit --only=oxlint --only=oxfmt || true',
+    check:
+      'bun lint --no-script && bun fmt --no-script --check && tsc --noEmit',
+    fix: 'bun lint --no-script --fix && bun fmt --no-script',
+    prepare: '[ ! -e .git ] || git config core.hooksPath .githooks || true',
   })
-  for (const tool of ['uncheck', 'oxlint', 'oxfmt']) {
-    expect(templatePackage.devDependencies).toHaveProperty(tool)
-  }
-  // The template formats with the oxfmt package and has its own files to skip;
-  // the style itself is the workspace's.
+  // Git skips a hook that is not executable.
+  expect(statSync(join(root, '.githooks/pre-commit')).mode & 0o111).not.toBe(0)
+  expect(readFileSync(join(root, '.bun-version'), 'utf-8')).toBe(
+    readFileSync(join(root, '../../.bun-version'), 'utf-8'),
+  )
+  // What the skill hands to a new app is what the template has.
+  const skill = join(
+    root,
+    '../../.agents/skills/creating-bunderstack-apps/references',
+  )
+  for (const [copy, original] of [
+    ['oxlintrc.json', '.oxlintrc.json'],
+    ['oxfmtrc.json', '.oxfmtrc.json'],
+    ['pre-commit', '.githooks/pre-commit'],
+  ] as const)
+    expect(readFileSync(join(skill, copy), 'utf-8')).toBe(
+      readFileSync(join(root, original), 'utf-8'),
+    )
+  // The template has its own files to skip; the style is the workspace's.
   const style = (path: string) => {
-    const {
-      $schema: _,
-      ignorePatterns: __,
-      ...config
-    } = JSON.parse(readFileSync(path, 'utf-8'))
+    const { ignorePatterns: _, ...config } = JSON.parse(
+      readFileSync(path, 'utf-8'),
+    )
     return config
   }
   expect(style(join(root, '.oxfmtrc.json'))).toEqual(

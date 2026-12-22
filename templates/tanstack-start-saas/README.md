@@ -9,6 +9,10 @@ background jobs.
 
 ## Quick Start
 
+Copied out of the Bunderstack repository? In `package.json`, set `bunderstack`
+to a released version instead of `workspace:*`, and replace
+`bun ../../packages/bunderstack/src/cli.ts` with `bunderstack` in the scripts.
+
 ### 1. Installation
 
 ```bash
@@ -74,25 +78,24 @@ bun run blueprint
 
 ## Code Quality
 
-This template includes Uncheck, Oxlint, and Oxfmt. `.oxfmtrc.json` is a copy
-of Bunderstack's formatting defaults, not a shared preset: edit it freely for
-your project. Oxlint uses its default rules; add `.oxlintrc.json` to customize
-them.
+Bun 1.5 or newer lints and formats this project; there is no linter or
+formatter to install. `.oxlintrc.json` holds the rules and `.oxfmtrc.json` the
+style, a copy of Bunderstack's defaults: edit both freely. Keep the files:
+without them Bun uses another rule set and another style.
 
 ```bash
 bun run check # lint, check formatting, and type check the whole project
 bun run fix   # apply safe lint fixes and formatting
 ```
 
-After `git init`, `bun install` installs a pre-commit hook through `prepare`.
-If you installed before initializing Git, run `bun run prepare` afterwards.
-Each commit lints and formats staged files, stages safe fixes, and blocks on
-remaining errors. Uncheck preserves partially staged changes. Type checking
-is left to `bun run check` rather than the commit hook.
+After `git init`, `bun install` points Git at the hook in `.githooks` through
+`prepare`. If you installed before initializing Git, run `bun run prepare`
+afterwards. Each commit lints and formats staged files and blocks on remaining
+errors. A file staged only in part is checked as staged and left as it is.
+Type checking is left to `bun run check` rather than the commit hook.
 
-Run `bun run check` in CI too: local hooks can be skipped. Production installs
-that omit devDependencies should disable lifecycle scripts, since `prepare`
-needs the development tooling.
+Run `bun run check` in CI too: local hooks can be skipped. Run `bun run build`
+before it there: the build generates the route tree the types need.
 
 ## Features
 

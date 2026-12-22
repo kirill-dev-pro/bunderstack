@@ -1,0 +1,9 @@
+#!/bin/sh
+# Lints and formats what is staged. A file staged only in part is checked as
+# staged and never rewritten.
+bun lint --no-script --staged || exit 1
+bun fmt --no-script --staged >/dev/null 2>&1 ||
+  bun fmt --no-script --staged --check || {
+  echo 'Run "bun run fix", stage the result and commit again.'
+  exit 1
+}

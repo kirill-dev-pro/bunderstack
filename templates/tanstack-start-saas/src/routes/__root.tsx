@@ -105,7 +105,8 @@ function NotFoundComponent() {
   )
 }
 
-function ErrorComponent({ error }: { error: Error }) {
+function ErrorComponent({ error }: { error: unknown }) {
+  const message = error instanceof Error ? error.message : ''
   const router = useRouter()
   return (
     <Centered>
@@ -116,9 +117,9 @@ function ErrorComponent({ error }: { error: Error }) {
           looks into it.
         </p>
       </div>
-      {error.message ? (
+      {message ? (
         <pre className="bg-secondary text-muted-foreground max-w-xl overflow-x-auto rounded-lg px-4 py-3 text-left font-mono text-xs whitespace-pre-wrap">
-          {error.message}
+          {message}
         </pre>
       ) : null}
       <div className="flex gap-2">

@@ -19,6 +19,14 @@
 - The template's task webhook reads `X-Webhook-Signature` instead of
   `X-Relay-Signature`. **A tool that already posts to it** sends the new
   header.
+- The SaaS template and the app-creating skill lint and format with Bun 1.5
+  (`bun lint`, `bun fmt`) instead of Uncheck, Oxlint and Oxfmt. `bun run
+  check`, `bun run fix` and the commit hook work as before; the hook is now a
+  file in `.githooks`. Existing apps need no change. A new one needs Bun 1.5
+  on the machines that develop it, not where it runs.
+- The SaaS template builds and type checks when it is copied out of the
+  repository: `@orpc/tanstack-query` and `@types/bun` are its own
+  dependencies now, and its README says what to change in `package.json`.
 
 ## 0.36.0
 

@@ -23,7 +23,7 @@ Then ask your agent:
 
 > Use `creating-bunderstack-apps` to create a Bunderstack app for [your idea].
 
-New projects get editable formatting defaults and Uncheck commit hooks.
+New projects get editable formatting defaults and a commit hook that lints and formats with Bun.
 If your agent is already running, reload its skills or start a new session.
 In Gemini CLI, use `/skills reload`, then `/skills list` to confirm discovery.
 If discovery fails, ask the agent to read

@@ -12,9 +12,9 @@ for (const path of (
 ).split('\n'))
   if (path && (await Bun.file(join(ROOT, path)).exists())) tracked.push(path)
 
-const RETIRED = /^(?:oxlint|oxfmt|eslint|prettier|biome|@biomejs\/)/
+const RETIRED = /^(?:uncheck|oxlint|oxfmt|eslint|prettier|biome|@biomejs\/)/
 const RETIRED_COMMAND =
-  /(?:^|\s|\.bin\/)(?:oxlint|oxfmt|eslint|prettier|biome)(?:\s|$)/
+  /(?:^|\s|\.bin\/)(?:uncheck|oxlint|oxfmt|eslint|prettier|biome)(?:\s|$)/
 
 /** Problems with the lint and format calls in one shell command. */
 function commandProblems(command: string): string[] {
@@ -36,10 +36,8 @@ test('the command check itself catches what it is for', () => {
 })
 
 test('no manifest brings back a retired tool or an unsafe command', async () => {
-  // A template is what users copy, and carries its own tools.
-  const manifests = tracked.filter(
-    (path) =>
-      /(?:^|\/)package\.json$/.test(path) && !path.startsWith('templates/'),
+  const manifests = tracked.filter((path) =>
+    /(?:^|\/)package\.json$/.test(path),
   )
   expect(manifests).toContain('package.json')
   for (const path of manifests) {
@@ -71,7 +69,10 @@ test('the lint config at the root is the one in force', async () => {
       path,
     ),
   )
-  expect(configs).toEqual(['.oxlintrc.json'])
+  // A template is what users copy, so it carries its own.
+  expect(configs.filter((path) => !path.startsWith('templates/'))).toEqual([
+    '.oxlintrc.json',
+  ])
   expect(tracked).toContain('.oxfmtrc.json')
 
   const { rules } =

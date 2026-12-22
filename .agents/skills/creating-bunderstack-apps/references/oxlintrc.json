@@ -1,0 +1,7 @@
+{
+  "plugins": ["unicorn", "typescript", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "bun:test/valid-expect": "error"
+  }
+}
