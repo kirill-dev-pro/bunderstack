@@ -20,6 +20,8 @@ type ListRow = { id: string; title: string }
 type CardRow = OpenCard & { listId: string; position: number }
 
 function Card(props: { card: CardRow }) {
+  // Read by `use:draggable` below, which the linter does not see.
+  // oxlint-disable-next-line no-unused-vars
   const draggable = createDraggable(props.card.id)
   return (
     <div
@@ -38,6 +40,8 @@ export function ListColumn(props: {
   boardId: string
 }) {
   const qc = useQueryClient()
+  // Read by `use:droppable` below, which the linter does not see.
+  // oxlint-disable-next-line no-unused-vars
   const droppable = createDroppable(props.list.id)
   const [title, setTitle] = createSignal('')
 

@@ -18,6 +18,7 @@ without them use the explicit development schema-push entrypoint:
 import { bunderstack } from 'bunderstack'
 import { libsql } from 'bunderstack/libsql'
 import { provision } from 'bunderstack/provision-schema'
+
 import * as schema from './schema'
 
 export const backend = bunderstack({
@@ -229,6 +230,7 @@ Typed TanStack Query options for auto-CRUD tables. See `packages/bunderstack/que
 import { QueryClient } from '@tanstack/react-query'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { createClient } from 'bunderstack/query'
+
 import type { App } from './bunderstack' // type-only: export type App = typeof app
 
 export const queryClient = new QueryClient()

@@ -84,6 +84,7 @@ Bunderstack provides `GET /api/live/{table}` for lightweight, reactive list stre
 
 ```ts
 import { createLiveView } from 'bunderstack/client'
+
 import type { Todo } from './schema'
 
 const view = createLiveView<Todo>('/api/live/todos', {
@@ -211,6 +212,7 @@ If your router configuration used `setupRouterSsrQueryIntegration`, remove it. B
 // src/router.tsx
 import { QueryClient } from '@tanstack/react-query'
 import { createRouter } from '@tanstack/react-router'
+
 import { createApi, createQueryClient } from './api'
 import { routeTree } from './routeTree.gen'
 

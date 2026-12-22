@@ -10,9 +10,9 @@
     "start": "bun dist/server/server.js",
     "generate": "drizzle-kit generate",
     "migrate": "bun run scripts/migrate.ts",
-    "lint": "oxlint --fix",
-    "format": "oxfmt",
-    "fix": "bun run lint && bun run format"
+    "lint": "bun lint --no-script",
+    "format": "bun fmt --no-script",
+    "fix": "bun run lint --fix && bun run format"
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",
@@ -40,8 +40,6 @@
     "@vitejs/plugin-react": "^6.0.1",
     "drizzle-kit": "^0.31.10",
     "nitro": "^3.0.260311-beta",
-    "oxfmt": "^0.57.0",
-    "oxlint": "^1.72.0",
     "tailwindcss": "^4.2.2",
     "typescript": "^6.0.2",
     "vite": "^8.0.14"

@@ -126,14 +126,14 @@ test('proxy upload stores bytes and metadata without HTTP framework types', asyn
 })
 
 test('access failures use the shared strict error model', async () => {
-  expect(
+  await expect(
     operations.upload(
       'docs',
       new File(['hello'], 'hello.txt', { type: 'text/plain' }),
       context(null),
     ),
   ).rejects.toEqual(expect.any(BunderstackError))
-  expect(
+  await expect(
     operations.upload(
       'missing',
       new File(['hello'], 'hello.txt', { type: 'text/plain' }),
@@ -226,7 +226,7 @@ test('download applies owner access, returns proxy bytes, and delete cleans meta
   const downloaded = await operations.download('docs', id, {}, context('u1'))
   expect(downloaded.kind).toBe('body')
   if (downloaded.kind !== 'body') throw new Error('expected body')
-  expect(new Response(downloaded.body).text()).resolves.toBe('private')
+  await expect(new Response(downloaded.body).text()).resolves.toBe('private')
   expect(downloaded.headers.get('Content-Disposition')).toContain(
     'my report.txt',
   )

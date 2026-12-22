@@ -107,7 +107,9 @@ A plain `GET` never does, because mail scanners open links.
 To serve your own page, point the links at it and call `unsubscribeByToken`:
 
 ```ts
-contacts: { unsubscribeUrl: 'https://shop.example/unsubscribe' }
+contacts: {
+  unsubscribeUrl: 'https://shop.example/unsubscribe'
+}
 
 // in your route
 const result = await app.contacts.unsubscribeByToken(token) // { address } | null

@@ -6,8 +6,6 @@ import {
   createRootRouteWithContext,
   ClientOnly,
 } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
-import { asTypeId } from 'bunderstack/typeid'
 import * as React from 'react'
 
 import type { RouterContext } from '~/router'

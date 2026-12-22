@@ -63,6 +63,7 @@ import { bunderstack } from 'bunderstack'
 import { libsql } from 'bunderstack/libsql'
 import { provision } from 'bunderstack/provision-schema'
 import * as v from 'valibot'
+
 import * as schema from './schema'
 
 export const backend = bunderstack({
@@ -111,8 +112,8 @@ import {
   createClient as createQueryClient,
   syncRealtime,
 } from 'bunderstack/query' // TanStack Query
-import { createSyncClient } from 'bunderstack/sync' // TanStack DB collections
 import { bunderstackStart } from 'bunderstack/start' // TanStack Start full-stack helpers
+import { createSyncClient } from 'bunderstack/sync' // TanStack DB collections
 ```
 
 ## One API graph
@@ -132,6 +133,7 @@ else is dispatched by Bunderstack's Web Standard handler.
 ```ts
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import { createClient } from 'bunderstack/query'
+
 import type { App } from './bunderstack'
 
 export const queryClient = new QueryClient()

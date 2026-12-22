@@ -73,9 +73,11 @@ export type CrudApiRouterFor<
   TAccess = undefined,
   TLive extends boolean = false,
 > = {
-  [K in ExposedApiTables<TSchema, TAccess> as TSchema[K] extends Table
-    ? K
-    : never]: TableCrudProcedures<
+  [
+    K in ExposedApiTables<TSchema, TAccess> as TSchema[K] extends Table
+      ? K
+      : never
+  ]: TableCrudProcedures<
     Extract<TSchema[K], Table>,
     FilterableOf<TAccess, K>,
     SortableOf<TAccess, K>,

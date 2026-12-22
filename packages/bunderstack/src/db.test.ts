@@ -104,8 +104,8 @@ test('createDb returns the adapter cleanup', async () => {
 
 const pgSchema = { posts: pgTable('posts', { id: pgText('id').primaryKey() }) }
 
-test('rejects sqlite schema with pg adapter', () => {
-  expect(
+test('rejects sqlite schema with pg adapter', async () => {
+  await expect(
     createDb(
       { posts },
       { url: 'file:test.db', dialect: 'sqlite', adapter: fakeAdapter('pg') },
@@ -115,8 +115,8 @@ test('rejects sqlite schema with pg adapter', () => {
   )
 })
 
-test('rejects pg schema with sqlite adapter', () => {
-  expect(
+test('rejects pg schema with sqlite adapter', async () => {
+  await expect(
     createDb(pgSchema, {
       url: 'postgres://test',
       dialect: 'pg',

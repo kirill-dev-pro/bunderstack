@@ -68,9 +68,18 @@ test('SaaS template ships editable style defaults and staged commit checks', () 
   for (const tool of ['uncheck', 'oxlint', 'oxfmt']) {
     expect(templatePackage.devDependencies).toHaveProperty(tool)
   }
-  const config = JSON.parse(readFileSync(join(root, '.oxfmtrc.json'), 'utf-8'))
-  expect(config).toEqual(
-    JSON.parse(readFileSync(join(root, '../../.oxfmtrc.json'), 'utf-8')),
+  // The template formats with the oxfmt package and has its own files to skip;
+  // the style itself is the workspace's.
+  const style = (path: string) => {
+    const {
+      $schema: _,
+      ignorePatterns: __,
+      ...config
+    } = JSON.parse(readFileSync(path, 'utf-8'))
+    return config
+  }
+  expect(style(join(root, '.oxfmtrc.json'))).toEqual(
+    style(join(root, '../../.oxfmtrc.json')),
   )
   const readme = readFileSync(join(root, 'README.md'), 'utf-8')
   expect(readme).toContain('bun run check')

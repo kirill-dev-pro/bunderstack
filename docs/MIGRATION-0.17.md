@@ -76,8 +76,9 @@ o.public
 context instead of a hand-written minimum:
 
 ```ts
-import { os } from '@orpc/server'
 import type { ApiContext } from 'bunderstack'
+
+import { os } from '@orpc/server'
 
 const instrumentation = os
   .$context<ApiContext<typeof schema>>()
@@ -254,16 +255,12 @@ Optional, but it removes a whole class of workaround. `auth` now accepts
 // so the app opens a second drizzle instance in its own db.ts and imports it
 import { db } from './db'
 export const authConfig = {
-  databaseHooks: {
-    /* writes through `db` */
-  },
+  databaseHooks: {/* writes through `db` */},
 }
 
 // beta.4
 export const authConfig = ({ db }: AuthConfigContext<typeof schema>) => ({
-  databaseHooks: {
-    /* writes through the app's own connection */
-  },
+  databaseHooks: {/* writes through the app's own connection */},
 })
 ```
 

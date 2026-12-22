@@ -152,6 +152,7 @@ Remove `BUNDERSTACK_INTROSPECT=1` from any script, Dockerfile, or CI step that g
 
 ```ts
 import { expect, test } from 'bun:test'
+
 import { backend } from './bunderstack'
 
 test('posts procedure works', async () => {

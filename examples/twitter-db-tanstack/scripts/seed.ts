@@ -2,7 +2,7 @@
  * Seed demo users, educational posts, follows, likes, and threaded replies.
  * Run: bun run seed
  */
-import { asTypeId, type TypeId } from 'bunderstack'
+import { type TypeId } from 'bunderstack'
 import { eq } from 'drizzle-orm'
 
 import { app } from '~/bunderstack'

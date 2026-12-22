@@ -385,8 +385,7 @@ type ApiContext = {
   }>
   /** The already-resolved session, or undefined. Never starts a resolution. */
   peekSession():
-    | { user: AccessUser | null; activeOrganizationId: string | null }
-    | undefined
+    { user: AccessUser | null; activeOrganizationId: string | null } | undefined
 }
 ```
 
@@ -628,6 +627,21 @@ curl -X POST /api/auth/sign-up/email \
 curl -X POST /api/auth/sign-in/email \
   -H 'Content-Type: application/json' \
   -d '{"email":"user@example.com","password":"pass123"}'
+```
+
+### Sending people back after sign-in
+
+A login page that returns to `?redirect=` must check where it points, or a
+link can send someone who just signed in to another site. `safeRedirectPath`
+keeps only a path on the app's own origin, including the forms a browser
+resolves elsewhere (`//host`, `/\host`):
+
+```ts
+import { safeRedirectPath } from 'bunderstack/start'
+
+const target = safeRedirectPath(search.redirect) ?? '/app'
+await signIn.email({ email, password, callbackURL: target })
+await navigate({ href: target })
 ```
 
 ## OAuth
@@ -1146,6 +1160,47 @@ its own process; see
 import: `database: { adapter: libsql(), seed: () => import('./seed') }`. It
 runs only when asked and never in production; see [Seeding](/docs/seeding).
 
+## Security headers
+
+Every response from `app.handler` carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, a rule that only the app
+itself may show it in a frame (`Content-Security-Policy: frame-ancestors
+'self'` and `X-Frame-Options: SAMEORIGIN`) and, over HTTPS (a proxy's
+`X-Forwarded-Proto: https` counts), `Strict-Transport-Security:
+max-age=31536000`. A header the response already has is kept.
+
+Pages and static files come from your server entry, not from `app.handler`;
+wrap it so they get the same headers:
+
+```ts
+// src/server.ts
+import { withSecurityHeaders, withTelemetry } from 'bunderstack/start'
+
+export default {
+  fetch: withSecurityHeaders(
+    app,
+    withTelemetry(app, (req) => handler(req)),
+  ),
+}
+```
+
+An app shown inside another site, such as a Telegram Mini App, lists those
+sites, or it stops rendering there:
+
+```ts
+bunderstack({
+  securityHeaders: {
+    frame: ['https://web.telegram.org'], // 'self' | 'none' | 'any' | origins
+    hsts: { includeSubDomains: true }, // or false
+    headers: { 'Permissions-Policy': 'camera=(), microphone=()' },
+  },
+})
+```
+
+`headers` adds or replaces single headers; a full `Content-Security-Policy`
+there replaces the frame rule, so keep `frame-ancestors` in it.
+`securityHeaders: false` sends none.
+
 ## Realtime transport
 
 | Configuration                     | Transport | Intended use                            |
@@ -1333,7 +1388,9 @@ A plain `GET` never does, because mail scanners open links.
 To serve your own page, point the links at it and call `unsubscribeByToken`:
 
 ```ts
-contacts: { unsubscribeUrl: 'https://shop.example/unsubscribe' }
+contacts: {
+  unsubscribeUrl: 'https://shop.example/unsubscribe'
+}
 
 // in your route
 const result = await app.contacts.unsubscribeByToken(token) // { address } | null
@@ -3016,9 +3073,7 @@ export const auth = defineAuth(schema, ({ db, env }) => {
     { email: resend({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM }) },
     { env, db },
   )
-  return {
-    /* … */
-  }
+  return {/* … */}
 })
 ```
 
@@ -3499,6 +3554,15 @@ curl /api/files/abc123.jpg
 curl -X DELETE /api/files/abc123.jpg  # 204 — owner only by default
 ```
 
+A public bucket with a public URL, and a private bucket on S3, answer with a
+redirect to the storage provider. Otherwise the app streams the file itself,
+from its own origin, with the type the uploader declared. So that an uploaded
+page or SVG cannot run script as the app, such a file (HTML, SVG, XML,
+JavaScript, or no type at all) is sent as a download
+(`Content-Disposition: attachment`) with `Content-Security-Policy: sandbox`;
+every streamed file gets `X-Content-Type-Options: nosniff`. Images keep
+opening inline, and an SVG in `<img>` still shows.
+
 ## Access rules
 
 ```ts
@@ -3623,7 +3687,8 @@ own `s3.publicUrl`), for pages, emails and link previews. It returns `undefined`
 for a private bucket or one served through the app:
 
 ```ts
-const avatarUrl = app.storage.publicUrl('avatars/u_1.webp') ?? '/api/files/avatars/u_1.webp'
+const avatarUrl =
+  app.storage.publicUrl('avatars/u_1.webp') ?? '/api/files/avatars/u_1.webp'
 ```
 
 ## Server-side uploads (`app.storage.upload`)

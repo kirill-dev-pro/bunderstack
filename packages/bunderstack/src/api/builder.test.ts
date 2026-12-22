@@ -79,7 +79,7 @@ test('protected procedure rejects unauthenticated requests with UNAUTHORIZED', a
   const ctx = createApiContext(createTestDeps(fakeAuthResolver), req)
 
   const client = createProcedureClient(protectedProc, { context: ctx })
-  expect(client()).rejects.toThrow(ORPCError)
+  await expect(client()).rejects.toThrow(ORPCError)
   try {
     await client()
   } catch (err: any) {

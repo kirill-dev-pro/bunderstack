@@ -62,6 +62,8 @@ describe('RealtimeFacade', () => {
   test('constrains tables and records to the application schema', () => {
     const realtime = createRealtimeFacade<{ boards: typeof boards }>()
 
+    // Compiled, never run: the types are what is checked.
+    // oxlint-disable-next-line no-constant-condition
     if (false) {
       // @ts-expect-error users is not part of this application schema
       void realtime.publish(users, 'create', {

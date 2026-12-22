@@ -381,7 +381,7 @@ describe('AI responder factory', () => {
     const { value } = input('List tasks')
     const modelTools = createModelTools(value)
 
-    for (const [id, tool] of Object.entries(modelTools)) {
+    for (const tool of Object.values(modelTools)) {
       expect(() => {
         const schema = z.toJSONSchema((tool as any).inputSchema)
         expect(schema).toBeDefined()

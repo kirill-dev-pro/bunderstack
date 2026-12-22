@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
-import { api } from '~/api-client'
 import { authClient } from '~/utils/auth-client'
 
 export function OrgSwitcher() {

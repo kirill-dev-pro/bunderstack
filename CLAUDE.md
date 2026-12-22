@@ -114,6 +114,23 @@ For more information, read the Bun API docs in `node_modules/bun-types/docs/**.m
 
 A batteries-included backend framework for Bun. See PLAN.md for the full design.
 
+## Toolchain
+
+Bun lints, formats and tests this repository; `.bun-version` pins it for CI.
+`scripts/toolchain.test.ts` fails if oxlint, oxfmt, ESLint, Prettier or Biome
+come back, or if the pin is dropped.
+
+- `bun run fix` before a commit: `bun lint --fix`, then `bun fmt`.
+- CI (`.github/workflows/check.yml`) runs `bun run format:check`,
+  `bun run lint`, `bun run typecheck` (`tsc`) and `bun run test`.
+- One file: `bun fmt --no-script <path>`. `--no-script` always means the
+  built-in command, never a package script of the same name.
+- Rules live in `.oxlintrc.json`, formatting in `.oxfmtrc.json`. Bun reads
+  both itself; neither needs its package. Do not delete them: without a config
+  Bun silently falls back to a different rule set.
+- Await every `expect(...).rejects` and `.resolves`: Bun 1.5 no longer blocks
+  on them, so one that is not awaited checks nothing. Lint reports them.
+
 ## Core philosophy
 
 Compose Drizzle + BetterAuth + Hono + Bun.s3 + Bun.Image; re-export the raw

@@ -6,7 +6,7 @@ import { useToastMutation } from '~/hooks/useToastMutation'
 import { authClient } from '~/utils/auth-client'
 
 export const Route = createFileRoute('/invite/$invitationId')({
-  beforeLoad: ({ context, params, location }) => {
+  beforeLoad: ({ context, location }) => {
     if (!context.user) {
       throw redirect({
         to: '/login',

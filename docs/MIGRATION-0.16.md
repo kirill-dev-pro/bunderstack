@@ -101,7 +101,6 @@ it from `.env` files, deployment configs, secret stores, and CI.
 ```ts
 // BEFORE — these no longer exist
 import { signScheduleRequest, verifyScheduleRequest } from 'bunderstack/cron'
-
 // AFTER
 import {
   parseCron,

@@ -27,9 +27,10 @@
     "dev:agent-chat": "bun run --cwd examples/agent-chat dev",
     "dev:todo-solid-2": "bun run --cwd examples/todo-solid-2 dev",
     "db:push": "bun run --cwd examples/standalone db:push && bun run --cwd examples/twitter-tanstack db:push && bun run --cwd examples/nextjs db:push && bun run --cwd examples/twitter-db-tanstack db:push",
-    "lint": "oxlint --fix",
-    "format": "oxfmt",
-    "fix": "bun run lint && bun run format",
+    "lint": "bun lint --no-script --threads=4",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
+    "fix": "bun run lint --fix && bun run format",
     "build": "bun scripts/build-package.ts bunderstack",
     "prepare": "bun scripts/prepare.ts",
     "verify:consumer": "bun scripts/verify-consumer.ts",
@@ -41,8 +42,6 @@
     "drizzle-orm": "^0.45.0",
     "nodemailer": "^9.0.3",
     "openapi-typescript": "7.13.0",
-    "oxfmt": "^0.56.0",
-    "oxlint": "^1.71.0",
     "typescript": "^5.8.0"
   },
   "overrides": {

@@ -269,7 +269,10 @@ export function createTelemetry(
   ) => {
     let entry = map.get(key)
     if (!entry) {
-      entry = { buckets: new Array(buckets.length + 1).fill(0), sum: 0 }
+      entry = {
+        buckets: Array.from({ length: buckets.length + 1 }, () => 0),
+        sum: 0,
+      }
       map.set(key, entry)
     }
     return entry

@@ -114,8 +114,7 @@ type ApiContext = {
   }>
   /** The already-resolved session, or undefined. Never starts a resolution. */
   peekSession():
-    | { user: AccessUser | null; activeOrganizationId: string | null }
-    | undefined
+    { user: AccessUser | null; activeOrganizationId: string | null } | undefined
 }
 ```
 

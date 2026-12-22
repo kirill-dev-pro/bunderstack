@@ -24,6 +24,8 @@ function fakeClock() {
     },
     async advance(ms: number) {
       now += ms
+      // A callback may set or clear timers: walk the ones there are now.
+      // oxlint-disable-next-line unicorn/no-useless-spread
       for (const [id, timer] of [...timers]) {
         if (timer.at > now) continue
         timers.delete(id)

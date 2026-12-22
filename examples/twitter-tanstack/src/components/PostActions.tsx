@@ -65,8 +65,6 @@ export function PostActions({
     rtCreate.isPending ||
     rtDelete.isPending
 
-  const replyTo = `/posts/${postId}`
-
   return (
     <div className="post-actions-bar" role="group" aria-label="Post actions">
       <Link

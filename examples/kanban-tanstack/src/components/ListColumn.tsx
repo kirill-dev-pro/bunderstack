@@ -7,12 +7,11 @@ import { useState } from 'react'
 import type * as schema from '~/schema'
 
 import { api } from '~/api-client'
-import { cardCoverFromAttachments, KanbanCard } from '~/components/KanbanCard'
+import { KanbanCard } from '~/components/KanbanCard'
 import { useToastMutation } from '~/hooks/useToastMutation'
 
 type Card = InferSelect<typeof schema.cards>
 type List = InferSelect<typeof schema.lists>
-type Attachment = InferSelect<typeof schema.attachments>
 type Reaction = InferSelect<typeof schema.reactions>
 
 const COLUMN_COLORS = ['#0ea5e9', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444']

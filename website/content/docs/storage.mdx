@@ -152,7 +152,8 @@ own `s3.publicUrl`), for pages, emails and link previews. It returns `undefined`
 for a private bucket or one served through the app:
 
 ```ts
-const avatarUrl = app.storage.publicUrl('avatars/u_1.webp') ?? '/api/files/avatars/u_1.webp'
+const avatarUrl =
+  app.storage.publicUrl('avatars/u_1.webp') ?? '/api/files/avatars/u_1.webp'
 ```
 
 ## Server-side uploads (`app.storage.upload`)

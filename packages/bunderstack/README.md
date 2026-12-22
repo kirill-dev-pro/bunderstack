@@ -10,6 +10,7 @@ bun add bunderstack better-auth drizzle-orm valibot @libsql/client
 import { bunderstack, defineApi } from 'bunderstack'
 import { libsql } from 'bunderstack/libsql'
 import * as v from 'valibot'
+
 import * as schema from './schema'
 
 export const backend = bunderstack({

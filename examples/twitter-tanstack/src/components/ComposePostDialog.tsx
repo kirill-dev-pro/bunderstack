@@ -11,7 +11,7 @@ import {
 } from '~/components/ImageUpload'
 import { UserAvatar } from '~/components/UserAvatar'
 import { useToastMutation } from '~/hooks/useToastMutation'
-import { closeDialog, showDialog, toast } from '~/utils/oat'
+import { closeDialog, toast } from '~/utils/oat'
 
 type ComposePostDialogProps = {
   dialogRef: React.RefObject<HTMLDialogElement | null>

@@ -380,9 +380,7 @@ export const auth = defineAuth(schema, ({ db, env }) => {
     { email: resend({ apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM }) },
     { env, db },
   )
-  return {
-    /* … */
-  }
+  return {/* … */}
 })
 ```
 

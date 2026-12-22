@@ -94,7 +94,7 @@ test('buildApiRegistry fails on duplicate handles', async () => {
     },
   ]
 
-  expect(buildApiRegistry({ foreignSpecs })).rejects.toThrow(
+  await expect(buildApiRegistry({ foreignSpecs })).rejects.toThrow(
     /duplicate handle/i,
   )
 })
@@ -121,9 +121,9 @@ test('buildApiRegistry fails on duplicate operation IDs', async () => {
     },
   ]
 
-  expect(buildApiRegistry({ nativeRouter, foreignSpecs })).rejects.toThrow(
-    /operation id/i,
-  )
+  await expect(
+    buildApiRegistry({ nativeRouter, foreignSpecs }),
+  ).rejects.toThrow(/operation id/i)
 })
 
 test('buildApiRegistry fails on exact method and path collision across native and foreign', async () => {
@@ -148,9 +148,9 @@ test('buildApiRegistry fails on exact method and path collision across native an
     },
   ]
 
-  expect(buildApiRegistry({ nativeRouter, foreignSpecs })).rejects.toThrow(
-    /exact method\/path collision|collision/i,
-  )
+  await expect(
+    buildApiRegistry({ nativeRouter, foreignSpecs }),
+  ).rejects.toThrow(/exact method\/path collision|collision/i)
 })
 
 test('buildApiRegistry fails on ambiguous parameter paths', async () => {
@@ -167,7 +167,7 @@ test('buildApiRegistry fails on ambiguous parameter paths', async () => {
     },
   }
 
-  expect(buildApiRegistry({ nativeRouter })).rejects.toThrow(
+  await expect(buildApiRegistry({ nativeRouter })).rejects.toThrow(
     /ambiguous parameter path|collision/i,
   )
 })

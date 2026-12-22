@@ -33,7 +33,7 @@ test('lazyAuth builds the instance on first access, once', () => {
     builds += 1
     return { handler: () => 'ok', api: {} }
   })
-  const ctx = ({ auth })
+  const ctx = { auth }
   expect(builds).toBe(0)
   expect(ctx.auth.handler()).toBe('ok')
   expect('api' in auth).toBe(true)
