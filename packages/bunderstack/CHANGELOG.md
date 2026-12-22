@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.1
 
 - The seed runs on a local file and on `:memory:` with `@libsql/client` 0.18.
   That client pools its connections and rolls back a transaction opened with a
