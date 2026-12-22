@@ -1,5 +1,7 @@
+import { createClient } from '@libsql/client-pooled'
 import { expect, test } from 'bun:test'
 import { eq, sql } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/libsql'
 import {
   integer as pgInteger,
   pgTable,
@@ -41,6 +43,21 @@ const orders = sqliteTable('seed_orders', {
 })
 const schema = { users, orders }
 
+/**
+ * The adapter over a client that pools its connections, as `@libsql/client`
+ * does from 0.18 on. The workspace itself is held at 0.14.
+ */
+function libsqlPooled(): DatabaseAdapter {
+  return {
+    ...libsql(),
+    async connect(schema, connection) {
+      const client = createClient(connection)
+      const db = drizzle({ client: client as never, schema })
+      return { db: db as never, close: () => client.close() }
+    },
+  }
+}
+
 /** A backend whose seed is whatever `seed.current` holds when it is loaded. */
 function application(adapter: DatabaseAdapter) {
   const seed: { current?: SeedDefinition; loads: number } = { loads: 0 }
@@ -66,6 +83,7 @@ function application(adapter: DatabaseAdapter) {
 
 for (const [name, adapter] of [
   ['libsql', libsql],
+  ['libsql with a pool', libsqlPooled],
   ['bun:sqlite', bunSqlite],
 ] as const) {
   test(`${name}: a database is seeded once`, async () => {

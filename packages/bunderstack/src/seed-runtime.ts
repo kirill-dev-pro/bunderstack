@@ -52,24 +52,27 @@ type Loose = {
 }
 
 /**
- * One transaction around `run`. A local SQLite database is the odd one, with
- * either driver: `bun:sqlite` has a single connection and drizzle's
- * transaction for it takes no asynchronous work, and the libSQL client hands
- * its connection to the transaction and opens another afterwards, which for
- * `:memory:` is another, empty database. So there the transaction is opened
- * by hand on the application's own connection, and `run` is given the
- * database itself. A remote database and Postgres get the driver's own
- * transaction.
+ * One transaction around `run`. A local SQLite database is the odd one:
+ * `bun:sqlite` has a single connection and drizzle's transaction for it takes
+ * no asynchronous work, and the libSQL client before 0.18 hands its connection
+ * to the transaction and opens another afterwards, which for `:memory:` is
+ * another, empty database. So there the transaction is opened by hand on the
+ * application's own connection, and `run` is given the database itself. Every
+ * other database gets the driver's own transaction, a local one included when
+ * its client does not hold a transaction opened by hand.
  */
 async function inTransaction<T>(
   target: { db: AnyDb; dialect: string; databaseUrl: string },
   run: (tx: AnyDb) => Promise<T>,
 ): Promise<T> {
   const connection = target.db as unknown as Loose
-  if (target.dialect !== 'sqlite' || !isLocalDatabaseUrl(target.databaseUrl)) {
+  if (
+    target.dialect !== 'sqlite' ||
+    !isLocalDatabaseUrl(target.databaseUrl) ||
+    !(await beginByHand(connection))
+  ) {
     return connection.transaction(run)
   }
-  await connection.run(sql`BEGIN IMMEDIATE`)
   try {
     const result = await run(insideTransaction(target.db))
     await connection.run(sql`COMMIT`)
@@ -77,6 +80,24 @@ async function inTransaction<T>(
   } catch (error) {
     await connection.run(sql`ROLLBACK`)
     throw error
+  }
+}
+
+/**
+ * Opens a transaction on the application's connection and says whether it is
+ * still open. The libSQL client from 0.18 on keeps a pool: each statement
+ * borrows a connection, and one given back in a transaction is rolled back.
+ * SQLite refuses a `BEGIN` inside a transaction, so a second one that is
+ * accepted means the first is gone, and it is rolled back the same way. It is
+ * a plain `BEGIN`, which takes no lock and so fails for no other reason.
+ */
+async function beginByHand(connection: Loose): Promise<boolean> {
+  await connection.run(sql`BEGIN IMMEDIATE`)
+  try {
+    await connection.run(sql`BEGIN`)
+    return false
+  } catch {
+    return true
   }
 }
 

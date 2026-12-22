@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- The seed runs on a local file and on `:memory:` with `@libsql/client` 0.18.
+  That client pools its connections and rolls back a transaction opened with a
+  plain `BEGIN`, so `BUNDERSTACK_SEED=1`, `bunderstack seed` and the seed
+  check of `bunderstack blueprint` failed with `cannot rollback - no
+  transaction is active`. There the seed now runs in the driver's own
+  transaction, on a connection of its own: write through the `db` the seed is
+  given, as the application's own handle waits for the seed or fails.
+  Older clients and `bun:sqlite` behave as before.
 - The SaaS template has a new design and is called Handoff by default
   (`PUBLIC_APP_NAME`, which now names the landing page, the sidebar, the
   sign-in pages and the page title). Colours, radii and fonts are tokens in
