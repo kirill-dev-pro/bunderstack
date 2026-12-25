@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- `libsql()` gives up a request to a remote database (Turso, sqld) that has
+  had no answer for 20 seconds. Bun waited minutes on such a request, and
+  whatever sent it waited too: on 2026-12-25 a cron job sat four and a half
+  minutes on one, past its one-minute `maxRuntime`. The request now fails
+  with a `DatabaseTimeoutError` (name `TimeoutError`, code `ETIMEDOUT`,
+  exported from `bunderstack/libsql`), and so does reading an answer that
+  stops arriving. A read is sent once more, as after a dropped connection; a
+  write is not, as it may still have been applied, and an `enqueue` with a
+  `dedupeKey` checks for its row as it does after a dropped connection.
+  Migrations are not limited. `libsql({ requestTimeoutMs })` sets the limit
+  and `false` turns it off. An app with its own `@libsql/client` passes
+  `retryingReadFetch(withRequestTimeout(fetch))` as its `fetch`.
+
 ## 0.36.1
 
 - The seed runs on a local file and on `:memory:` with `@libsql/client` 0.18.

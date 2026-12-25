@@ -120,6 +120,13 @@ publishing events that cannot reach another process.
 The adapter dialect must match the Drizzle schema. Import only the adapter you
 use so optional drivers stay outside the application dependency graph.
 
+`libsql()` reaches a remote database (Turso, sqld) over HTTP and gives up a
+request that has had no answer for 20 seconds. The request fails with a
+`DatabaseTimeoutError`: a read is sent once more, and a write is not, as it
+may still have been applied. Migrations are not limited. For longer
+statements set `libsql({ requestTimeoutMs: 60_000 })`, or `false` to wait as
+long as the runtime does.
+
 ## Messaging and storage adapters
 
 `messaging` is a named record of channels. A channel without credentials

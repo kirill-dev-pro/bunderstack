@@ -24,6 +24,24 @@ test('a reset socket behind a failed query is a lost connection', () => {
   ).toBe(true)
 })
 
+test('a request given up after its time limit is a lost connection', () => {
+  expect(
+    isLostConnectionError(
+      failedQuery(new DOMException('The operation timed out.', 'TimeoutError')),
+    ),
+  ).toBe(true)
+  expect(
+    isLostConnectionError(
+      failedQuery(
+        Object.assign(new Error('slow'), {
+          name: 'TimeoutError',
+          code: 'ETIMEDOUT',
+        }),
+      ),
+    ),
+  ).toBe(true)
+})
+
 test('a gateway status from the edge is a lost connection', () => {
   expect(
     isLostConnectionError(
