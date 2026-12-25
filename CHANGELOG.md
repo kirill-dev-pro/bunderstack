@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.2
 
 - `libsql()` gives up a request to a remote database (Turso, sqld) that has
   had no answer for 20 seconds. Bun waited minutes on such a request, and
