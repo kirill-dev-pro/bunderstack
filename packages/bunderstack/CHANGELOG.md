@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.37.0
+
+- A blueprint may leave out `resources.database` and `resources.storage`. It
+  is for a server that does not run Bunderstack, such as one with its own
+  `Dockerfile.bunderhost` that keeps its data in its own file: a host then
+  creates no database and no bucket for it and runs no migrations. Storage
+  without a database is refused, since a stored file is a row as well as an
+  object. `bunderstack blueprint` writes both, as before, because a
+  Bunderstack application always has a database and its buckets, and its
+  runtime refuses a committed blueprint without them. `BunderstackBlueprint`
+  has both as optional; `GeneratedBlueprint` is the type of what the generator
+  writes, with both present.
+
 ## 0.36.2
 
 - `libsql()` gives up a request to a remote database (Turso, sqld) that has
