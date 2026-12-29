@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.38.0
+
+- `storage: false` declares an application that keeps no files. It gets no
+  bucket: every `/api/files/...` request answers 404, `app.storage.bucket()`
+  is `undefined`, no storage sweep is scheduled, and `bunderstack blueprint`
+  writes no `resources.storage` section and no `storage-sweep` maintenance
+  entry, so a host provisions no bucket for it. Without a `storage` key an
+  application still gets its `default` bucket, which any signed-in user may
+  upload to: an application that never stores a file should say
+  `storage: false`. The runtime accepts a committed blueprint without storage
+  when the application declares none; it still refuses one without a
+  database. `GeneratedBlueprint` has `storage` optional.
+
 ## 0.37.0
 
 - A blueprint may leave out `resources.database` and `resources.storage`. It
