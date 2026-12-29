@@ -15,15 +15,23 @@ export class HostedBlueprintMismatchError extends Error {
 
 export function manifestFromBlueprint(source: string): BunderstackManifest {
   const blueprint = parseBlueprintYaml(source)
+  const { database, storage } = blueprint.resources
+  // A blueprint may leave both out for a server that does not run Bunderstack;
+  // a Bunderstack application always has a database and its buckets.
+  if (!database || !storage) {
+    throw new Error(
+      `[bunderstack] the committed blueprint declares no ${database ? 'storage' : 'database'}, and a Bunderstack application keeps one: run \`bunderstack blueprint\``,
+    )
+  }
   return {
     version: blueprint.bunderstack.manifestVersion,
     database: {
-      dialect: blueprint.resources.database.dialect,
-      migrationsDirectory: blueprint.resources.database.migrationsDirectory,
-      tables: blueprint.resources.database.tables,
-      ...(blueprint.resources.database.seed ? { seed: true as const } : {}),
+      dialect: database.dialect,
+      migrationsDirectory: database.migrationsDirectory,
+      tables: database.tables,
+      ...(database.seed ? { seed: true as const } : {}),
     },
-    storage: blueprint.resources.storage,
+    storage,
     realtime: blueprint.resources.realtime ?? { required: false },
     messaging: blueprint.resources.messaging,
     environment: blueprint.environment.map((entry) => ({

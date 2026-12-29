@@ -9,6 +9,7 @@ import {
   parseBlueprintYaml,
   serializeBlueprint,
 } from './blueprint'
+import { manifestFromBlueprint } from './hosted-contract'
 
 const manifest: BunderstackManifest = {
   version: 4,
@@ -179,10 +180,69 @@ test('open objects still require declared keys', () => {
   })
   const broken = {
     ...blueprint,
-    resources: { database: blueprint.resources.database },
+    resources: {
+      database: blueprint.resources.database,
+      storage: blueprint.resources.storage,
+    },
   }
 
-  expect(() => parseBlueprint(broken)).toThrow(/storage/)
+  expect(() => parseBlueprint(broken)).toThrow(/messaging/)
+})
+
+/**
+ * A server with its own Dockerfile that keeps its data in its own file has
+ * nothing for a host to create: no database, no bucket.
+ */
+test('a blueprint may leave out the database and storage', () => {
+  const generated = blueprintFromManifest({
+    manifest,
+    generatorVersion: '0.37.0',
+    entry: 'server.ts',
+    migrationMode: 'migrations',
+    framework: 'custom',
+  })
+  const {
+    database: _database,
+    storage: _storage,
+    ...rest
+  } = generated.resources
+  const bare = parseBlueprint({
+    ...generated,
+    resources: rest,
+    background: {
+      jobs: [],
+      cron: [],
+      maintenance: [],
+      worker: { required: false },
+    },
+    application: {
+      ...generated.application,
+      scripts: { build: 'build', start: 'start' },
+    },
+  })
+
+  expect(bare.resources.database).toBeUndefined()
+  expect(bare.resources.storage).toBeUndefined()
+  const yaml = serializeBlueprint(bare)
+  expect(yaml).not.toContain('database:')
+  expect(yaml).not.toContain('storage:')
+  expect(parseBlueprintYaml(yaml).resources.database).toBeUndefined()
+  // Bunderstack itself runs on a database, so its own runtime refuses one.
+  expect(() => manifestFromBlueprint(yaml)).toThrow(/declares no database/)
+})
+
+test('storage without a database is refused', () => {
+  const generated = blueprintFromManifest({
+    manifest,
+    generatorVersion: '0.37.0',
+    entry: 'server.ts',
+    migrationMode: 'migrations',
+  })
+  const { database: _database, ...rest } = generated.resources
+
+  expect(() => parseBlueprint({ ...generated, resources: rest })).toThrow(
+    /storage needs a database/,
+  )
 })
 
 test('blueprint environment entries expose secrecy with a scope default', () => {
@@ -269,20 +329,20 @@ test('a per-bucket request reaches the host through the blueprint', () => {
       ...manifest,
       storage: { ...manifest.storage, provisioning: 'per-bucket' },
     },
-    generatorVersion: '0.36.2',
+    generatorVersion: '0.37.0',
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })
   expect(blueprint.resources.storage.provisioning).toBe('per-bucket')
   const yaml = serializeBlueprint(blueprint)
   expect(yaml).toContain('provisioning: per-bucket')
-  expect(parseBlueprintYaml(yaml).resources.storage.provisioning).toBe(
+  expect(parseBlueprintYaml(yaml).resources.storage?.provisioning).toBe(
     'per-bucket',
   )
   // Blueprints without it stay as they were.
   const shared = blueprintFromManifest({
     manifest,
-    generatorVersion: '0.36.2',
+    generatorVersion: '0.37.0',
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })

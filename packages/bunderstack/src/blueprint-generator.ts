@@ -19,7 +19,7 @@ import { BACKEND_INTERNALS } from './backend-internals'
 import {
   blueprintFromManifest,
   serializeBlueprint,
-  type BunderstackBlueprint,
+  type GeneratedBlueprint,
 } from './blueprint'
 import { parseBlueprintYaml } from './blueprint'
 import { createEnvProbeSources } from './env-probe'
@@ -38,7 +38,7 @@ export type GenerateBlueprintOptions = {
 
 export type GenerateBlueprintResult = {
   path: string
-  blueprint: BunderstackBlueprint
+  blueprint: GeneratedBlueprint
   source: string
   changed: boolean
   /** Present when the application declares a seed. */
@@ -124,7 +124,8 @@ export async function generateBlueprint(
     assertManifestMatchesBlueprint(manifest, source)
     return {
       path: outputPath,
-      blueprint: parseBlueprintYaml(source),
+      // It matches the manifest, so it has a database and storage.
+      blueprint: parseBlueprintYaml(source) as GeneratedBlueprint,
       source,
       changed: false,
     }

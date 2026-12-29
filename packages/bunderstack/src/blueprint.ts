@@ -36,8 +36,16 @@ export type BunderstackBlueprint = {
   }
   bunderstack: { entry: string; manifestVersion: 4 }
   resources: {
-    database: BunderstackManifest['database'] & { migrationMode: MigrationMode }
-    storage: BunderstackManifest['storage']
+    /**
+     * Absent for an application that keeps no data in the platform's
+     * database, such as a server with its own Dockerfile and its own file:
+     * the host then creates no database and runs no migrations.
+     */
+    database?: BunderstackManifest['database'] & {
+      migrationMode: MigrationMode
+    }
+    /** Absent for an application with no buckets: the host creates none. */
+    storage?: BunderstackManifest['storage']
     realtime?: { required: true }
     messaging: BunderstackManifest['messaging']
   }
@@ -46,6 +54,14 @@ export type BunderstackBlueprint = {
   api?: { operations: BunderstackManifest['api']['operations'] }
   background: BunderstackManifest['background'] & {
     worker: { required: boolean }
+  }
+}
+
+/** What `bunderstack blueprint` writes: a Bunderstack application always has both. */
+export type GeneratedBlueprint = BunderstackBlueprint & {
+  resources: {
+    database: NonNullable<BunderstackBlueprint['resources']['database']>
+    storage: NonNullable<BunderstackBlueprint['resources']['storage']>
   }
 }
 
@@ -99,33 +115,37 @@ const blueprintSchema = open({
     manifestVersion: v.literal(4),
   }),
   resources: open({
-    database: open({
-      dialect: v.picklist(['sqlite', 'pg']),
-      migrationsDirectory: relativePath,
-      migrationMode: v.picklist(['migrations', 'push']),
-      tables: v.array(
-        open({
-          exportName: nonEmpty,
-          physicalName: nonEmpty,
-          system: v.boolean(),
-        }),
-      ),
-      // Written only when the application declares a seed. A host that does
-      // not know the field never asks for one.
-      seed: v.optional(v.literal(true)),
-    }),
-    storage: open({
-      defaultBucket: nonEmpty,
-      buckets: v.array(
-        open({
-          name: nonEmpty,
-          visibility: v.picklist(['public', 'private']),
-        }),
-      ),
-      // A host that provisions a physical bucket per declared bucket reads
-      // this; one that does not keeps the shared bucket.
-      provisioning: v.optional(v.literal('per-bucket')),
-    }),
+    database: v.optional(
+      open({
+        dialect: v.picklist(['sqlite', 'pg']),
+        migrationsDirectory: relativePath,
+        migrationMode: v.picklist(['migrations', 'push']),
+        tables: v.array(
+          open({
+            exportName: nonEmpty,
+            physicalName: nonEmpty,
+            system: v.boolean(),
+          }),
+        ),
+        // Written only when the application declares a seed. A host that does
+        // not know the field never asks for one.
+        seed: v.optional(v.literal(true)),
+      }),
+    ),
+    storage: v.optional(
+      open({
+        defaultBucket: nonEmpty,
+        buckets: v.array(
+          open({
+            name: nonEmpty,
+            visibility: v.picklist(['public', 'private']),
+          }),
+        ),
+        // A host that provisions a physical bucket per declared bucket reads
+        // this; one that does not keeps the shared bucket.
+        provisioning: v.optional(v.literal('per-bucket')),
+      }),
+    ),
     realtime: v.optional(open({ required: v.literal(true) })),
     messaging: open({
       channels: v.array(
@@ -200,17 +220,18 @@ export function parseBlueprint(value: unknown): BunderstackBlueprint {
     value,
     'blueprint',
   ) as BunderstackBlueprint
+  const { database, storage } = blueprint.resources
   rejectDuplicates(
     'database physical table',
-    blueprint.resources.database.tables.map((entry) => entry.physicalName),
+    (database?.tables ?? []).map((entry) => entry.physicalName),
   )
   rejectDuplicates(
     'database export table',
-    blueprint.resources.database.tables.map((entry) => entry.exportName),
+    (database?.tables ?? []).map((entry) => entry.exportName),
   )
   rejectDuplicates(
     'storage bucket',
-    blueprint.resources.storage.buckets.map((entry) => entry.name),
+    (storage?.buckets ?? []).map((entry) => entry.name),
   )
   rejectDuplicates(
     'environment key',
@@ -238,13 +259,16 @@ export function parseBlueprint(value: unknown): BunderstackBlueprint {
     blueprint.background.maintenance.map((entry) => entry.name),
   )
   if (
-    !blueprint.resources.storage.buckets.some(
-      (bucket) => bucket.name === blueprint.resources.storage.defaultBucket,
-    )
+    storage &&
+    !storage.buckets.some((bucket) => bucket.name === storage.defaultBucket)
   ) {
     throw new Error(
       '[bunderstack] storage defaultBucket must be declared in storage buckets',
     )
+  }
+  // A stored file is a row in the database as well as an object in a bucket.
+  if (storage && !database) {
+    throw new Error('[bunderstack] storage needs a database: declare both')
   }
   const workerRequired = blueprint.background.jobs.length > 0
   if (blueprint.background.worker.required !== workerRequired) {
@@ -274,8 +298,9 @@ export function blueprintFromManifest(args: {
   entry: string
   migrationMode: MigrationMode
   framework?: ApplicationFramework
-}): BunderstackBlueprint {
+}): GeneratedBlueprint {
   const workerRequired = args.manifest.background.jobs.length > 0
+  // Built from a manifest, which always has a database and its buckets.
   return parseBlueprint({
     version: 1,
     ...(args.manifest.authentication
@@ -325,7 +350,7 @@ export function blueprintFromManifest(args: {
         (entry) => entry.name,
       ),
     },
-  })
+  }) as GeneratedBlueprint
 }
 
 export function parseBlueprintYaml(source: string): BunderstackBlueprint {
