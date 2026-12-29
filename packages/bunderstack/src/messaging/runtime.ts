@@ -8,6 +8,7 @@ import type {
   MessagingFacades,
 } from './types'
 
+import { createBunderhostMailAdapter } from './bunderhost'
 import { EMAIL_PROVIDERS, type EmailProviderName } from './email'
 import { insertMessage, updateMessage } from './journal'
 import { createSesAdapter, type MessageTag } from './ses'
@@ -289,6 +290,16 @@ type EmailProvider = (args: {
  * `EMAIL_PROVIDERS`.
  */
 const EMAIL_SENDERS: Record<EmailProviderName, EmailProvider> = {
+  bunderhost({ merged, own, fetchFn }) {
+    const { url, apiKey } = merged
+    if (!nonEmpty(url) || !nonEmpty(apiKey)) return undefined
+    return {
+      adapter: createBunderhostMailAdapter({ url, apiKey }, fetchFn),
+      explicit: nonEmpty(own.apiKey),
+      senderPerMessage: true,
+      tagged: true,
+    }
+  },
   resend({ merged, own, from, fetchFn }) {
     const apiKey = merged.apiKey
     if (!nonEmpty(apiKey) || !from) return undefined

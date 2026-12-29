@@ -15,6 +15,7 @@ const env = {
 }
 
 const credentials = {
+  bunderhost: { url: 'https://mail.host.example/', apiKey: 'bhm_managed' },
   resend: { apiKey: 're_managed' },
   ses: {
     region: 'eu-west-1',
@@ -74,11 +75,12 @@ test('email() is a managed email descriptor', () => {
   const descriptor = email({ from: 'a@shop.example' })
   expect(descriptor.kind).toBe('email')
   expect(descriptor.provider).toBe('managed')
-  expect(EMAIL_PROVIDERS).toEqual(['ses', 'resend'])
+  expect(EMAIL_PROVIDERS).toEqual(['bunderhost', 'ses', 'resend'])
 })
 
 test('a managed channel sends through the provider the host chose', async () => {
   for (const [send, host] of [
+    ['bunderhost', 'mail.host.example'],
     ['resend', 'api.resend.com'],
     ['ses', 'email.eu-west-1.amazonaws.com'],
   ] as const) {
@@ -90,6 +92,7 @@ test('a managed channel sends through the provider the host chose', async () => 
   expect(
     rows.map((row) => [row.provider, row.credentialSource]).sort(),
   ).toEqual([
+    ['bunderhost', 'managed'],
     ['resend', 'managed'],
     ['ses', 'managed'],
   ])

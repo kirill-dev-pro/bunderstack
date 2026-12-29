@@ -77,7 +77,7 @@ export function customEmail(
  * host offers them. A host reads this to know what an application built with
  * this version can send through.
  */
-export const EMAIL_PROVIDERS = ['ses', 'resend'] as const
+export const EMAIL_PROVIDERS = ['bunderhost', 'ses', 'resend'] as const
 export type EmailProviderName = (typeof EMAIL_PROVIDERS)[number]
 
 export type EmailConfig = {
@@ -99,7 +99,7 @@ export type EmailDescriptor = MessagingDescriptor<
 
 /**
  * An email channel whose provider the host chooses. On Bunderhost the
- * project's Messaging tab decides whether it sends through hosted SES or the
+ * project's Messaging tab decides whether it sends through hosted mail or the
  * project's own Resend account; locally and in tests it captures. A channel
  * that must always use one provider declares it with `ses()` or `resend()`.
  */
