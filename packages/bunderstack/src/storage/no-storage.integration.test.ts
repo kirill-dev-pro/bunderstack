@@ -36,7 +36,7 @@ test('the manifest and blueprint of an application without files declare no stor
 
   const blueprint = blueprintFromManifest({
     manifest,
-    generatorVersion: '0.38.0',
+    generatorVersion: '0.39.0',
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })

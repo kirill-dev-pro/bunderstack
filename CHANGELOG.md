@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0
+
+- An `email()` channel can be routed to `bunderhost`, Bunderhost's own mail
+  service. The host gives its address and the project's key in
+  `BUNDERSTACK_MESSAGING_CONFIG`; the application's code and its `email()`
+  declaration do not change. A lost answer is retried under one key, so a
+  message is not sent twice, and a refusal ("shop.example is not a verified
+  mail domain of this project") is kept in the journal as it is.
+  `EMAIL_PROVIDERS` lists the new name first.
+
 ## 0.38.0
 
 - `storage: false` declares an application that keeps no files. It gets no
