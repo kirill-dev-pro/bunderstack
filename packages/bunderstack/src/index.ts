@@ -149,6 +149,7 @@ export type {
 export type { StorageAdapter } from './storage/index'
 export type {
   StorageConfigInput,
+  StorageOption,
   BucketConfigInput,
   ResolvedBucket,
 } from './storage/buckets'

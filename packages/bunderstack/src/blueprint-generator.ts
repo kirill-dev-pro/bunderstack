@@ -124,7 +124,7 @@ export async function generateBlueprint(
     assertManifestMatchesBlueprint(manifest, source)
     return {
       path: outputPath,
-      // It matches the manifest, so it has a database and storage.
+      // It matches the manifest, so it has a database.
       blueprint: parseBlueprintYaml(source) as GeneratedBlueprint,
       source,
       changed: false,

@@ -30,10 +30,7 @@ import type {
 } from './jobs/index'
 import type { MessagingConfig, MessagingFacadesFor } from './messaging'
 import type { MessagingAdapter } from './messaging/runtime'
-import type {
-  ResolvedStorageBuckets,
-  StorageConfigInput,
-} from './storage/buckets'
+import type { ResolvedStorageBuckets, StorageOption } from './storage/buckets'
 import type { StorageAdapter } from './storage/index'
 
 import { validateAndResolveAccess } from './access'
@@ -221,11 +218,13 @@ export type AppRunWorkerOptions = AppStartWorkerOptions & {
   allowProcessLocalRealtime?: boolean
 }
 /** Bucket names declared in a storage config; `string` when unknowable. */
-export type BucketNamesOf<TStorage> = TStorage extends {
-  buckets: infer B extends Record<string, unknown>
-}
-  ? keyof B & string
-  : string
+export type BucketNamesOf<TStorage> = [TStorage] extends [false]
+  ? never
+  : TStorage extends {
+        buckets: infer B extends Record<string, unknown>
+      }
+    ? keyof B & string
+    : string
 
 export type BunderstackApp<
   TSchema extends Record<string, unknown>,
@@ -302,7 +301,7 @@ export function materializeBunderstack<
   TSchema extends Record<string, unknown>,
   const TAccess extends Record<string, TableAccessInput> | undefined =
     undefined,
-  const TStorage extends StorageConfigInput | undefined = undefined,
+  const TStorage extends StorageOption | undefined = undefined,
   const TEnv extends EnvConfigInput | undefined = undefined,
   const TJobsDefs extends JobsDefs | undefined = undefined,
   TCustomApiRouter extends AnyORPCRouter | undefined = undefined,
@@ -356,7 +355,7 @@ export async function materializeBunderstack<
   TSchema extends Record<string, unknown>,
   const TAccess extends Record<string, TableAccessInput> | undefined =
     undefined,
-  const TStorage extends StorageConfigInput | undefined = undefined,
+  const TStorage extends StorageOption | undefined = undefined,
   const TEnv extends EnvConfigInput | undefined = undefined,
   TCustomApiRouter extends AnyORPCRouter | undefined = undefined,
   const TRealtime extends BunderstackConfig<

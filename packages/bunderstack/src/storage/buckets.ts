@@ -50,6 +50,21 @@ export type StorageConfigInput = {
 
 export type StorageProvisioning = 'shared' | 'per-bucket'
 
+/**
+ * What an application passes as `storage`: its buckets, or `false` for an
+ * application that keeps no files. With `false` there is no bucket, no
+ * `/api/files` route answers, no storage sweep runs, and the blueprint has no
+ * storage section, so a host provisions no bucket for it.
+ */
+export type StorageOption = StorageConfigInput | false
+
+/** Whether the application declared `storage: false`: it has no bucket at all. */
+export function keepsNoFiles(
+  storage: Pick<ResolvedStorageBuckets, 'buckets'>,
+): boolean {
+  return storage.buckets.size === 0
+}
+
 // ---------------------------------------------------------------------------
 // Resolved types (internal)
 // ---------------------------------------------------------------------------
@@ -359,9 +374,16 @@ function resolveSingleBucket(
 // ---------------------------------------------------------------------------
 
 export function resolveBuckets(
-  input: StorageConfigInput | undefined,
+  input: StorageOption | undefined,
   env: Record<string, string | undefined> = process.env,
 ): ResolvedStorageBuckets {
+  // No bucket at all; the name is only what a refused key would fall back to.
+  if (input === false)
+    return {
+      defaultBucket: 'default',
+      buckets: new Map(),
+      provisioning: 'per-bucket',
+    }
   const provisioning = input?.provisioning ?? 'shared'
   const platformBuckets = platformBucketBackends(env)
   const sharedBackend =

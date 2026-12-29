@@ -13,14 +13,22 @@ export class HostedBlueprintMismatchError extends Error {
   }
 }
 
+/** What the manifest of an application with `storage: false` says. */
+const NO_STORAGE: BunderstackManifest['storage'] = {
+  defaultBucket: 'default',
+  buckets: [],
+  provisioning: 'per-bucket',
+}
+
 export function manifestFromBlueprint(source: string): BunderstackManifest {
   const blueprint = parseBlueprintYaml(source)
   const { database, storage } = blueprint.resources
   // A blueprint may leave both out for a server that does not run Bunderstack;
-  // a Bunderstack application always has a database and its buckets.
-  if (!database || !storage) {
+  // a Bunderstack application always has a database, and no storage section
+  // only when it keeps no files (`storage: false`).
+  if (!database) {
     throw new Error(
-      `[bunderstack] the committed blueprint declares no ${database ? 'storage' : 'database'}, and a Bunderstack application keeps one: run \`bunderstack blueprint\``,
+      '[bunderstack] the committed blueprint declares no database, and a Bunderstack application keeps one: run `bunderstack blueprint`',
     )
   }
   return {
@@ -31,7 +39,7 @@ export function manifestFromBlueprint(source: string): BunderstackManifest {
       tables: database.tables,
       ...(database.seed ? { seed: true as const } : {}),
     },
-    storage,
+    storage: storage ?? NO_STORAGE,
     realtime: blueprint.resources.realtime ?? { required: false },
     messaging: blueprint.resources.messaging,
     environment: blueprint.environment.map((entry) => ({

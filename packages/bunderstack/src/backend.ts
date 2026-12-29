@@ -15,7 +15,7 @@ import type { BunderstackJobsBuilder, JobsDefs } from './jobs'
 import type { BunderstackManifest } from './manifest'
 import type { MessagingConfig } from './messaging'
 import type { BunderstackApp, BucketNamesOf, RuntimeOverrides } from './runtime'
-import type { StorageConfigInput } from './storage/buckets'
+import type { StorageOption } from './storage/buckets'
 import type { TestMethod, TestOptions } from './testing/fixture'
 
 import { BACKEND_INTERNALS, type BackendInternals } from './backend-internals'
@@ -50,7 +50,7 @@ export type BunderstackBackend<TApp> = {
 export type BunderstackDefinitionConfig<
   TSchema extends Record<string, unknown>,
   TAccess extends Record<string, TableAccessInput> | undefined = undefined,
-  TStorage extends StorageConfigInput | undefined = undefined,
+  TStorage extends StorageOption | undefined = undefined,
   TEnv extends EnvConfigInput | undefined = undefined,
   TJobsDefs extends JobsDefs | undefined = undefined,
   TCustomApiRouter extends AnyORPCRouter | undefined = undefined,
@@ -139,7 +139,7 @@ export type BunderstackDeclaration<
   TSchema extends Record<string, unknown>,
   TEnv extends EnvConfigInput | undefined = undefined,
   TAccess extends Record<string, TableAccessInput> | undefined = undefined,
-  TStorage extends StorageConfigInput | undefined = undefined,
+  TStorage extends StorageOption | undefined = undefined,
   TJobsDefs extends JobsDefs | undefined = undefined,
   TCustomApiRouter extends AnyORPCRouter | undefined = undefined,
   TRealtime = undefined,
@@ -175,7 +175,7 @@ export function bunderstack<
   const TEnv extends EnvConfigInput | undefined = undefined,
   const TAccess extends Record<string, TableAccessInput> | undefined =
     undefined,
-  const TStorage extends StorageConfigInput | undefined = undefined,
+  const TStorage extends StorageOption | undefined = undefined,
   const TJobsDefs extends JobsDefs | undefined = undefined,
   TCustomApiRouter extends AnyORPCRouter | undefined = undefined,
   const TRealtime extends RealtimeConfigInput | undefined = undefined,

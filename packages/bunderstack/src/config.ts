@@ -28,7 +28,7 @@ import {
 import {
   resolveBuckets,
   type ResolvedStorageBuckets,
-  type StorageConfigInput,
+  type StorageOption,
 } from './storage/buckets'
 
 /**
@@ -168,9 +168,7 @@ export type BunderstackConfig<
   TAccess extends Record<string, TableAccessInput> | undefined =
     | Record<string, TableAccessInput>
     | undefined,
-  TStorage extends StorageConfigInput | undefined =
-    | StorageConfigInput
-    | undefined,
+  TStorage extends StorageOption | undefined = StorageOption | undefined,
   TEnv extends EnvConfigInput | undefined = EnvConfigInput | undefined,
   TCustomApiRouter extends AnyRouter | undefined = AnyRouter | undefined,
   TAuthConfig extends BetterAuthConfig = BetterAuthConfig,
@@ -286,7 +284,7 @@ export type ResolvedConfig = {
 export function resolveConfig<
   TSchema extends Record<string, unknown>,
   TAccess extends Record<string, TableAccessInput> | undefined = undefined,
-  TStorage extends StorageConfigInput | undefined = undefined,
+  TStorage extends StorageOption | undefined = undefined,
   TEnv extends EnvConfigInput | undefined = undefined,
   TCustomApiRouter extends AnyRouter | undefined = undefined,
   TAuthConfig extends BetterAuthConfig = BetterAuthConfig,

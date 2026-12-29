@@ -333,7 +333,7 @@ test('a per-bucket request reaches the host through the blueprint', () => {
     entry: 'src/bunderstack.ts',
     migrationMode: 'migrations',
   })
-  expect(blueprint.resources.storage.provisioning).toBe('per-bucket')
+  expect(blueprint.resources.storage?.provisioning).toBe('per-bucket')
   const yaml = serializeBlueprint(blueprint)
   expect(yaml).toContain('provisioning: per-bucket')
   expect(parseBlueprintYaml(yaml).resources.storage?.provisioning).toBe(

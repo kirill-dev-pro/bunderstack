@@ -57,11 +57,13 @@ export type BunderstackBlueprint = {
   }
 }
 
-/** What `bunderstack blueprint` writes: a Bunderstack application always has both. */
+/**
+ * What `bunderstack blueprint` writes: a Bunderstack application always has
+ * a database, and its buckets unless it declared `storage: false`.
+ */
 export type GeneratedBlueprint = BunderstackBlueprint & {
   resources: {
     database: NonNullable<BunderstackBlueprint['resources']['database']>
-    storage: NonNullable<BunderstackBlueprint['resources']['storage']>
   }
 }
 
@@ -300,7 +302,9 @@ export function blueprintFromManifest(args: {
   framework?: ApplicationFramework
 }): GeneratedBlueprint {
   const workerRequired = args.manifest.background.jobs.length > 0
-  // Built from a manifest, which always has a database and its buckets.
+  // Built from a manifest, which always has a database; its buckets are left
+  // out for an application that keeps no files (`storage: false`).
+  const keepsFiles = args.manifest.storage.buckets.length > 0
   return parseBlueprint({
     version: 1,
     ...(args.manifest.authentication
@@ -325,10 +329,17 @@ export function blueprintFromManifest(args: {
           (entry) => entry.physicalName,
         ),
       },
-      storage: {
-        ...args.manifest.storage,
-        buckets: sortBy(args.manifest.storage.buckets, (entry) => entry.name),
-      },
+      ...(keepsFiles
+        ? {
+            storage: {
+              ...args.manifest.storage,
+              buckets: sortBy(
+                args.manifest.storage.buckets,
+                (entry) => entry.name,
+              ),
+            },
+          }
+        : {}),
       ...(args.manifest.realtime.required
         ? { realtime: { required: true } }
         : {}),

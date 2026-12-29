@@ -133,6 +133,25 @@ Bucket names must then be 3 to 40 lowercase letters, digits and `-`, since they
 become part of a physical bucket name. Object keys do not change: they still
 start with the bucket name (`avatars/<id>`).
 
+## An application that keeps no files
+
+Without a `storage` key an application still gets one `default` bucket, which
+any signed-in user may upload to. An application that never stores a file
+says so:
+
+```ts
+export const backend = bunderstack({
+  schema,
+  database,
+  storage: false,
+})
+```
+
+Then there is no bucket: every `/api/files/...` request answers 404,
+`app.storage.bucket(name)` is `undefined`, no storage sweep is scheduled, and
+`bunderstack blueprint` writes no `resources.storage` section, so a host
+provisions no bucket for it (Bunderstack 0.38).
+
 ## Programmatic URLs (`app.storage.getUrl`, `app.storage.publicUrl`)
 
 Use `app.storage.getUrl` to programmatically resolve download URLs: a public

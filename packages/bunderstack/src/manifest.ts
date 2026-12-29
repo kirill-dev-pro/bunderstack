@@ -532,13 +532,17 @@ export function buildManifest(args: {
           })),
         (entry) => entry.name,
       ),
-      maintenance: [
-        {
-          name: 'storage-sweep',
-          schedule: '0 4 * * *',
-          timezone: 'UTC' as const,
-        },
-      ],
+      // An application that keeps no files has nothing to sweep.
+      maintenance:
+        args.storage.buckets.size === 0
+          ? []
+          : [
+              {
+                name: 'storage-sweep' as const,
+                schedule: '0 4 * * *',
+                timezone: 'UTC' as const,
+              },
+            ],
     },
   })
 }
