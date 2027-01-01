@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
 import * as React from 'react'
 
+import { CopyrightYear } from '~/components/copyright-year'
 import { ProjectStatusSteps } from '~/components/project-status'
 import { Badge } from '~/components/ui/badge'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -95,7 +96,7 @@ function LandingPage() {
           </div>
           <footer className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
             <p className="text-brand-muted text-sm">
-              © {new Date().getFullYear()} {appName}
+              © <CopyrightYear /> {appName}
             </p>
             <p
               aria-hidden
